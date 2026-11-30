@@ -29,6 +29,13 @@ schema follow it.
   - `lego_wooden_toy_catalog_item_image`: an entry's pictures, bytes included (`LONGBLOB`, since some are
     over 16 MB);
   - a second changeset, `2.10.0-lego-catalog-capability`, gives the `LEGO` service the `CATALOG` capability.
+- `2.11.0-one-primary-catalog-link` makes the database keep one primary catalog link per item (HOMELAB-167):
+  - `item_inventory_external_catalog_item.primary_item_inventory_id` is a computed (`VIRTUAL`) column: the
+    item id on a primary link, `NULL` on every other link;
+  - its unique index `uq_iieci_one_primary_per_item` therefore allows one primary link per item and any
+    number of secondary ones. MySQL has no unique index over only some rows, which is why the column exists;
+  - the `ALTER` fails, changing nothing, if an item already has two primary links. The file's header has the
+    query that finds them.
 
 ## The shared pricing changelog
 

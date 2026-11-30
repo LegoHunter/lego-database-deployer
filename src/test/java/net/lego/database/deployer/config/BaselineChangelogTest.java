@@ -40,7 +40,28 @@ class BaselineChangelogTest {
                         "2.3.0-pricing-decision-guard", "2.4.0-drop-pricing-apply-readiness",
                         "2.4.0-drop-legacy-pricing-crawl", "2.5.0-photo-keywords", "2.6.0-lot-image-sync",
                         "2.7.0-extended-description-sync", "2.8.0-photo-upload-tokens", "2.9.0-photo-upload-batches",
-                        "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability");
+                        "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability",
+                        "2.11.0-one-primary-catalog-link");
+    }
+
+    @Test
+    void onePrimaryCatalogLinkPerItemIsAComputedColumnWithAUniqueIndex() throws Exception {
+        // HOMELAB-167: additive, one ALTER. The column is the item id on a primary link and NULL
+        // otherwise, so its unique index allows one primary link per item and any number of others.
+        ChangeSet onePrimary = changeSets().get(13);
+        String sql = ((RawSQLChange) onePrimary.getChanges().get(0)).getSql();
+
+        assertThat(onePrimary.getId()).isEqualTo("2.11.0-one-primary-catalog-link");
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "CREATE ");
+        assertThat(sql).contains("ALTER TABLE `lego_test`.`item_inventory_external_catalog_item`",
+                "`primary_item_inventory_id` INT GENERATED ALWAYS AS (IF(`is_primary`, `item_inventory_id`, NULL)) VIRTUAL",
+                "ADD UNIQUE INDEX `uq_iieci_one_primary_per_item` (`primary_item_inventory_id` ASC)");
+        assertThat(sql).doesNotContain(" STORED");
+        for (String statement : StringUtil.processMultiLineSQL(sql, false, true, null)) {
+            assertThat(parenthesisDepth(statement)).as(firstLine(statement)).isZero();
+        }
+        String rollback = ((RawSQLChange) onePrimary.getRollback().getChanges().get(0)).getSql();
+        assertThat(rollback).contains("DROP INDEX `uq_iieci_one_primary_per_item`", "DROP COLUMN `primary_item_inventory_id`");
     }
 
     @Test
@@ -255,6 +276,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.10.0-wooden-toys-catalog:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.10.0-lego-catalog-capability:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.11.0-one-primary-catalog-link:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
