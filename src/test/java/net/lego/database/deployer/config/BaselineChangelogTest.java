@@ -41,7 +41,7 @@ class BaselineChangelogTest {
                         "2.4.0-drop-legacy-pricing-crawl", "2.5.0-photo-keywords", "2.6.0-lot-image-sync",
                         "2.7.0-extended-description-sync", "2.8.0-photo-upload-tokens", "2.9.0-photo-upload-batches",
                         "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability",
-                        "2.11.0-one-primary-catalog-link");
+                        "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform");
     }
 
     @Test
@@ -278,6 +278,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.10.0-lego-catalog-capability:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.11.0-one-primary-catalog-link:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.12.0-svendborg-auction-platform:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }

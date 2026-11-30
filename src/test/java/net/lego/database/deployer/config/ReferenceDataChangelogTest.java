@@ -35,7 +35,8 @@ class ReferenceDataChangelogTest {
         EXPECTED_ROWS.put("condition", 11);
         EXPECTED_ROWS.put("cost_type", 6);
         EXPECTED_ROWS.put("transaction_type", 10);
-        EXPECTED_ROWS.put("transaction_platform", 5);
+        // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184).
+        EXPECTED_ROWS.put("transaction_platform", 6);
         EXPECTED_ROWS.put("payment_platform", 2);
         EXPECTED_ROWS.put("carrier", 4);
         EXPECTED_ROWS.put("item_inventory_sale_intent", 3);
@@ -85,6 +86,8 @@ class ReferenceDataChangelogTest {
         assertThat(value("SELECT ID FROM DATABASECHANGELOG WHERE ID = '2.1.0-reference-data'")).isEqualTo("2.1.0-reference-data");
         assertThat(value("SELECT COUNT(*) FROM external_service_capability WHERE external_service_id = 1 AND capability_code = 'CATALOG'"))
                 .as("the LEGO service provides a catalog (HOMELAB-161)").isEqualTo("1");
+        assertThat(value("SELECT transaction_platform_name FROM transaction_platform WHERE transaction_platform_id = 6"))
+                .as("the sixth transaction platform (HOMELAB-184)").isEqualTo("Svendborg Auktionerne ApS");
 
         update();
         assertRowCounts();
