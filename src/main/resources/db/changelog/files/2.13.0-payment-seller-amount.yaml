@@ -1,0 +1,41 @@
+# What a payment settled in the other party's currency (HOMELAB-185).
+#
+# A payment says what was paid (amount, in currency_code) and the other party's currency
+# (seller_currency_code). Until now the link between the two was exchange_rate alone, and every payment of a
+# transaction had to carry the same rate. Payments made on different days are converted at different rates,
+# and a card statement shows two amounts, not a rate: 987.32 USD charged for 7,720.00 DKK.
+#
+# seller_amount stores that second amount as entered. The service computes exchange_rate from the two
+# amounts, so exchange_rate keeps its five decimals and is a figure for reading.
+#
+# NULL on every row written before this changeset: for those, the amount settled is amount x exchange_rate,
+# which is how the service keeps reading them. No row is rewritten.
+#
+# Additive only: one new nullable column, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 2.13.0-payment-seller-amount
+      author: tvattima
+      comment: payment.seller_amount, what a payment settled in the other party's currency (HOMELAB-185).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "payment.seller_amount already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: payment
+                columnName: seller_amount
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`payment`
+                ADD COLUMN `seller_amount` DECIMAL(12,5) NULL COMMENT 'What this payment settled in seller_currency_code. NULL on rows written before this column existed: there it is amount x exchange_rate.' AFTER `amount`;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`payment`
+                DROP COLUMN `seller_amount`;

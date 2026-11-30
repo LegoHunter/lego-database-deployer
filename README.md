@@ -39,6 +39,9 @@ schema follow it.
 - `2.12.0-svendborg-auction-platform` adds a sixth transaction platform, the auction house
   Svendborg Auktionerne ApS (HOMELAB-184). A new platform is a new changeset with its own CSV, and its row
   carries its id: the database does not generate one.
+- `2.13.0-payment-seller-amount` adds `payment.seller_amount`: what a payment settled in the other party's
+  currency (HOMELAB-185). Nullable; rows written before it keep `NULL` and are read as `amount` x
+  `exchange_rate`.
 
 ## The shared pricing changelog
 
