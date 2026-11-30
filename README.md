@@ -36,6 +36,9 @@ schema follow it.
     number of secondary ones. MySQL has no unique index over only some rows, which is why the column exists;
   - the `ALTER` fails, changing nothing, if an item already has two primary links. The file's header has the
     query that finds them.
+- `2.12.0-svendborg-auction-platform` adds a sixth transaction platform, the auction house
+  Svendborg Auktionerne ApS (HOMELAB-184). A new platform is a new changeset with its own CSV, and its row
+  carries its id: the database does not generate one.
 
 ## The shared pricing changelog
 
