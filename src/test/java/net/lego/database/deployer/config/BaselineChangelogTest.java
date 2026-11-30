@@ -41,7 +41,20 @@ class BaselineChangelogTest {
                         "2.4.0-drop-legacy-pricing-crawl", "2.5.0-photo-keywords", "2.6.0-lot-image-sync",
                         "2.7.0-extended-description-sync", "2.8.0-photo-upload-tokens", "2.9.0-photo-upload-batches",
                         "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability",
-                        "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform");
+                        "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform",
+                        "2.13.0-payment-seller-amount");
+    }
+
+    @Test
+    void paymentSellerAmountIsOneNullableColumn() throws Exception {
+        // HOMELAB-185: additive, one ALTER. Rows written before it keep NULL and are not rewritten.
+        ChangeSet sellerAmount = changeSets().get(15);
+        String sql = ((RawSQLChange) sellerAmount.getChanges().get(0)).getSql();
+
+        assertThat(sellerAmount.getId()).isEqualTo("2.13.0-payment-seller-amount");
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "CREATE ", "UPDATE ", "NOT NULL");
+        assertThat(sql).contains("ALTER TABLE `lego_test`.`payment`",
+                "ADD COLUMN `seller_amount` DECIMAL(12,5) NULL", "AFTER `amount`");
     }
 
     @Test
@@ -280,6 +293,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.11.0-one-primary-catalog-link:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.12.0-svendborg-auction-platform:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.13.0-payment-seller-amount:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
