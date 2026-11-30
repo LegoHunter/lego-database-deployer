@@ -1,0 +1,49 @@
+# One primary catalog link per item, kept by the database (HOMELAB-167, Epic HOMELAB-157).
+#
+# item_inventory_external_catalog_item links an owned item to the catalog items that identify it, and
+# is_primary marks the link that is the item's identity. Nothing stopped an item from having two primary
+# links. Until now every item had one link; a wooden toy that BrickLink also lists has two, the wooden
+# toys catalog entry as primary and the BrickLink item as secondary.
+#
+# MySQL has no unique index over only some rows. The new column gives the same effect:
+# primary_item_inventory_id is the item id on a primary link and NULL on every other link, and a unique
+# index allows any number of NULLs. So an item can have one primary link and any number of others.
+# The column is VIRTUAL: computed when read, nothing is stored in the row, and no statement writes it.
+#
+# What this does not keep: that an item has a primary link at all. The code that writes links refuses to
+# leave an item without one (ItemInventoryExternalCatalogItemDao in lego-data).
+#
+# Additive only. If an item already has two primary links the ALTER fails with a duplicate entry error
+# and changes nothing. Find such items first with:
+#   SELECT item_inventory_id FROM item_inventory_external_catalog_item
+#   GROUP BY item_inventory_id HAVING SUM(is_primary) > 1;
+# lego_sandbox, lego_dev and lego_prod had none on 2026-11-30.
+databaseChangeLog:
+  - changeSet:
+      id: 2.11.0-one-primary-catalog-link
+      author: tvattima
+      comment: Unique key that allows one primary catalog link per item (HOMELAB-167).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "item_inventory_external_catalog_item.primary_item_inventory_id already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: item_inventory_external_catalog_item
+                columnName: primary_item_inventory_id
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory_external_catalog_item`
+                ADD COLUMN `primary_item_inventory_id` INT GENERATED ALWAYS AS (IF(`is_primary`, `item_inventory_id`, NULL)) VIRTUAL COMMENT 'The item id when this is the item''s primary link, NULL otherwise. Computed, never written. Its unique index allows one primary link per item.' AFTER `created_at`,
+                ADD UNIQUE INDEX `uq_iieci_one_primary_per_item` (`primary_item_inventory_id` ASC) VISIBLE;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory_external_catalog_item`
+                DROP INDEX `uq_iieci_one_primary_per_item`,
+                DROP COLUMN `primary_item_inventory_id`;
