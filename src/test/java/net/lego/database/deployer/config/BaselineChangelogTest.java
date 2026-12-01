@@ -42,7 +42,23 @@ class BaselineChangelogTest {
                         "2.7.0-extended-description-sync", "2.8.0-photo-upload-tokens", "2.9.0-photo-upload-batches",
                         "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability",
                         "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform",
-                        "2.13.0-payment-seller-amount");
+                        "2.13.0-payment-seller-amount", "2.14.0-catalog-item-type-identity");
+    }
+
+    @Test
+    void catalogItemIdentityWidensTheUniqueKeyAndRewritesNoRow() throws Exception {
+        // HOMELAB-186: the unique key gains item_type_code. One ALTER; no row is rewritten or removed.
+        ChangeSet identity = changeSets().get(16);
+        String sql = ((RawSQLChange) identity.getChanges().get(0)).getSql();
+
+        assertThat(identity.getId()).isEqualTo("2.14.0-catalog-item-type-identity");
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP TABLE", "DROP COLUMN", "CREATE ",
+                "UPDATE ", "DELETE ");
+        assertThat(sql).contains("ALTER TABLE `lego_test`.`external_catalog_item`",
+                "DROP INDEX `uq_external_catalog_item_service_key`",
+                "ADD UNIQUE INDEX `uq_external_catalog_item_service_type_key` "
+                        + "(`external_service_id` ASC, `item_type_code` ASC, `external_item_key` ASC)");
+        assertThat(identity.getRollback().getChanges()).hasSize(1);
     }
 
     @Test
@@ -295,6 +311,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.12.0-svendborg-auction-platform:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.13.0-payment-seller-amount:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.14.0-catalog-item-type-identity:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }

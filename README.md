@@ -42,6 +42,11 @@ schema follow it.
 - `2.13.0-payment-seller-amount` adds `payment.seller_amount`: what a payment settled in the other party's
   currency (HOMELAB-185). Nullable; rows written before it keep `NULL` and are read as `amount` x
   `exchange_rate`.
+- `2.14.0-catalog-item-type-identity` makes a catalog item unique by service, item type and item number
+  (HOMELAB-186). BrickLink numbers each item type on its own, so a set and a gear item can share a number;
+  with the old key the catalog load kept one row and the last one loaded overwrote the other. No row is
+  rewritten. Rows already overwritten come back with the next catalog load. The rollback fails once two
+  item types share a number.
 
 ## The shared pricing changelog
 
