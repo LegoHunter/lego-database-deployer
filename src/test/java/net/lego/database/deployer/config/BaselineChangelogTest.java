@@ -42,7 +42,27 @@ class BaselineChangelogTest {
                         "2.7.0-extended-description-sync", "2.8.0-photo-upload-tokens", "2.9.0-photo-upload-batches",
                         "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability",
                         "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform",
-                        "2.13.0-payment-seller-amount", "2.14.0-catalog-item-type-identity");
+                        "2.13.0-payment-seller-amount", "2.14.0-catalog-item-type-identity",
+                        "2.15.0-external-catalog-item-last-seen-at", "2.15.0-external-catalog-load");
+    }
+
+    @Test
+    void catalogLastSeenAddsOneColumnAndOneTableAndRewritesNoRow() throws Exception {
+        // HOMELAB-188: a row BrickLink no longer lists is marked by what it lacks, never deleted.
+        ChangeSet column = changeSets().get(17);
+        ChangeSet table = changeSets().get(18);
+        String columnSql = ((RawSQLChange) column.getChanges().get(0)).getSql();
+        String tableSql = ((RawSQLChange) table.getChanges().get(0)).getSql();
+
+        assertThat(column.getId()).isEqualTo("2.15.0-external-catalog-item-last-seen-at");
+        assertThat(table.getId()).isEqualTo("2.15.0-external-catalog-load");
+        assertThat(columnSql + tableSql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE ",
+                "DELETE ");
+        assertThat(columnSql).contains("ALTER TABLE `lego_test`.`external_catalog_item`",
+                "ADD COLUMN `last_seen_at` DATETIME NULL");
+        assertThat(tableSql).contains("CREATE TABLE `lego_test`.`external_catalog_load`",
+                "PRIMARY KEY (`external_service_id`, `item_type_code`)",
+                "REFERENCES `lego_test`.`external_service` (`external_service_id`)");
     }
 
     @Test
@@ -313,6 +333,10 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.13.0-payment-seller-amount:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.14.0-catalog-item-type-identity:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.15.0-external-catalog-item-last-seen-at:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.15.0-external-catalog-load:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
