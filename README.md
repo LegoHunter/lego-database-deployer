@@ -47,6 +47,11 @@ schema follow it.
   with the old key the catalog load kept one row and the last one loaded overwrote the other. No row is
   rewritten. Rows already overwritten come back with the next catalog load. The rollback fails once two
   item types share a number.
+- `2.15.0-catalog-last-seen` records what BrickLink no longer lists (HOMELAB-188). The catalog load never
+  removes a row, and BrickLink renumbers and removes items. `external_catalog_item.last_seen_at` holds the
+  load that last carried a row; the new table `external_catalog_load` holds the newest completed load per
+  service and item type. A row not seen in that load is no longer listed. Nothing is deleted or rewritten;
+  rows count as listed until the first load of their type after this changeset.
 
 ## The shared pricing changelog
 

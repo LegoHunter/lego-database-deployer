@@ -1,0 +1,81 @@
+# When a catalog row was last seen in a catalog file, and when each catalog was last loaded (HOMELAB-188).
+#
+# The BrickLink catalog load adds and updates rows and never removes one. BrickLink renumbers and removes
+# items, so a row whose number is gone from BrickLink's file stayed and looked like any other row: it could
+# be linked to an item and listed, and only BrickLink's refusal of the lot showed the fault.
+#
+# Nothing is deleted. Two facts are stored instead:
+#
+#   external_catalog_item.last_seen_at   the load that last carried this row (the load's start time)
+#   external_catalog_load.last_loaded_at the newest load of a service and item type that was read to its end
+#
+# A row is "no longer listed" when a load of its service and item type is recorded and the row was not seen
+# in it: last_seen_at is NULL or earlier than last_loaded_at. A service and item type with no recorded load
+# has no such rows, so catalogs that are never loaded from a file are unaffected.
+#
+# NULL on every row written before this changeset. Those rows count as listed until the first load of their
+# type after this changeset; after it, the ones that load did not carry are the ones no longer listed.
+#
+# Additive only: one new nullable column and one new table, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 2.15.0-external-catalog-item-last-seen-at
+      author: tvattima
+      comment: external_catalog_item.last_seen_at, the catalog load that last carried the row (HOMELAB-188).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "external_catalog_item.last_seen_at already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: external_catalog_item
+                columnName: last_seen_at
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`external_catalog_item`
+                ADD COLUMN `last_seen_at` DATETIME NULL COMMENT 'Start time of the catalog load that last carried this row. NULL when no load has carried it since this column existed.' AFTER `year_released`;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`external_catalog_item`
+                DROP COLUMN `last_seen_at`;
+
+  - changeSet:
+      id: 2.15.0-external-catalog-load
+      author: tvattima
+      comment: external_catalog_load, the newest completed catalog load per service and item type (HOMELAB-188).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "external_catalog_load already exists, so there is nothing to create: marked as run."
+        - not:
+            - tableExists:
+                tableName: external_catalog_load
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              CREATE TABLE `${environment-schema}`.`external_catalog_load` (
+                `external_service_id` INT NOT NULL COMMENT 'External service whose catalog was loaded.',
+                `item_type_code` VARCHAR(30) COLLATE 'utf8mb3_unicode_ci' NOT NULL COMMENT 'Service-specific item type code the load carried, as in external_catalog_item.item_type_code.',
+                `last_loaded_at` DATETIME NOT NULL COMMENT 'Start time of the newest load of this service and item type that was read to its end. Rows of that load carry the same value in external_catalog_item.last_seen_at.',
+                PRIMARY KEY (`external_service_id`, `item_type_code`),
+                CONSTRAINT `fk_external_catalog_load_external_service`
+                  FOREIGN KEY (`external_service_id`)
+                  REFERENCES `${environment-schema}`.`external_service` (`external_service_id`)
+                  ON DELETE NO ACTION
+                  ON UPDATE NO ACTION
+              ) ENGINE = InnoDB
+              COMMENT = 'Newest completed catalog load per external service and item type; a catalog row not seen in it is no longer listed by the service.';
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              DROP TABLE `${environment-schema}`.`external_catalog_load`;
