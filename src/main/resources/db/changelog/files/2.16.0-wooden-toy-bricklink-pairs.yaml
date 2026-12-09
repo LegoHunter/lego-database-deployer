@@ -1,0 +1,58 @@
+# Owner-confirmed pairs between a wooden toys catalog entry and a BrickLink catalog item (HOMELAB-190).
+#
+# A wooden toy is sold on BrickLink through a second catalog link to BrickLink's item. BrickLink names most
+# of its early wooden trains with invented keys (pulltrain7), so no rule can find the item from LEGO's entry:
+# only a person can say which is which. This table keeps what the owner has confirmed, so that it is entered
+# once and then offered whenever the entry is looked up.
+#
+# Many to many: one wooden entry can have several BrickLink items (LEGO's entry 410 covers versions that
+# BrickLink lists apart), and one BrickLink item can belong to several wooden entries (pulltram).
+#
+# A pair is a statement about the two catalogs. It links no owned item: an item's own links stay in
+# item_inventory_external_catalog_item.
+#
+# Additive only: one new table, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 2.16.0-wooden-toy-bricklink-pairs
+      author: tvattima
+      comment: lego_wooden_toy_bricklink_pair, owner-confirmed pairs of a wooden toys entry and a BrickLink item (HOMELAB-190).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "lego_wooden_toy_bricklink_pair already exists, so there is nothing to create: marked as run."
+        - not:
+            - tableExists:
+                tableName: lego_wooden_toy_bricklink_pair
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              CREATE TABLE `${environment-schema}`.`lego_wooden_toy_bricklink_pair` (
+                `lego_wooden_toy_bricklink_pair_id` INT NOT NULL AUTO_INCREMENT,
+                `wooden_toy_catalog_item_id` INT NOT NULL COMMENT 'The wooden toys catalog entry of the pair.',
+                `bricklink_catalog_item_id` INT NOT NULL COMMENT 'The BrickLink catalog item the owner confirmed for the entry.',
+                `note` VARCHAR(500) NULL DEFAULT NULL COMMENT 'Which version of the toy the BrickLink item is, or why the two are paired.',
+                `confirmed_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT 'When the owner confirmed the pair.',
+                PRIMARY KEY (`lego_wooden_toy_bricklink_pair_id`),
+                UNIQUE INDEX `uq_lego_wooden_toy_bricklink_pair` (`wooden_toy_catalog_item_id`, `bricklink_catalog_item_id`),
+                INDEX `fk_lego_wooden_toy_bricklink_pair_bricklink_item_idx` (`bricklink_catalog_item_id`),
+                CONSTRAINT `fk_lego_wooden_toy_bricklink_pair_wooden_toy`
+                  FOREIGN KEY (`wooden_toy_catalog_item_id`)
+                  REFERENCES `${environment-schema}`.`lego_wooden_toy_catalog_item` (`external_catalog_item_id`)
+                  ON DELETE NO ACTION
+                  ON UPDATE NO ACTION,
+                CONSTRAINT `fk_lego_wooden_toy_bricklink_pair_bricklink_item`
+                  FOREIGN KEY (`bricklink_catalog_item_id`)
+                  REFERENCES `${environment-schema}`.`external_catalog_item` (`external_catalog_item_id`)
+                  ON DELETE NO ACTION
+                  ON UPDATE NO ACTION
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4
+              COMMENT = 'Owner-confirmed pairs of a wooden toys catalog entry and a BrickLink catalog item, many to many. Links no owned item.';
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              DROP TABLE `${environment-schema}`.`lego_wooden_toy_bricklink_pair`;

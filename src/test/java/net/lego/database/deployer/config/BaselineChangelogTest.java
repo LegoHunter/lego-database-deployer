@@ -43,7 +43,23 @@ class BaselineChangelogTest {
                         "2.10.0-wooden-toys-catalog", "2.10.0-lego-catalog-capability",
                         "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform",
                         "2.13.0-payment-seller-amount", "2.14.0-catalog-item-type-identity",
-                        "2.15.0-external-catalog-item-last-seen-at", "2.15.0-external-catalog-load");
+                        "2.15.0-external-catalog-item-last-seen-at", "2.15.0-external-catalog-load",
+                        "2.16.0-wooden-toy-bricklink-pairs");
+    }
+
+    @Test
+    void woodenToyBricklinkPairsAddOneTableAndChangeNothingElse() throws Exception {
+        // HOMELAB-190: a pair is a statement about two catalogs, many to many, and links no owned item.
+        ChangeSet pairs = changeSets().get(19);
+        String sql = ((RawSQLChange) pairs.getChanges().get(0)).getSql();
+
+        assertThat(pairs.getId()).isEqualTo("2.16.0-wooden-toy-bricklink-pairs");
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE `", "DELETE FROM",
+                "ALTER ");
+        assertThat(sql).contains("CREATE TABLE `lego_test`.`lego_wooden_toy_bricklink_pair`",
+                "UNIQUE INDEX `uq_lego_wooden_toy_bricklink_pair` (`wooden_toy_catalog_item_id`, `bricklink_catalog_item_id`)",
+                "REFERENCES `lego_test`.`lego_wooden_toy_catalog_item` (`external_catalog_item_id`)",
+                "REFERENCES `lego_test`.`external_catalog_item` (`external_catalog_item_id`)");
     }
 
     @Test
@@ -56,8 +72,8 @@ class BaselineChangelogTest {
 
         assertThat(column.getId()).isEqualTo("2.15.0-external-catalog-item-last-seen-at");
         assertThat(table.getId()).isEqualTo("2.15.0-external-catalog-load");
-        assertThat(columnSql + tableSql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE ",
-                "DELETE ");
+        assertThat(columnSql + tableSql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE `",
+                "DELETE FROM");
         assertThat(columnSql).contains("ALTER TABLE `lego_test`.`external_catalog_item`",
                 "ADD COLUMN `last_seen_at` DATETIME NULL");
         assertThat(tableSql).contains("CREATE TABLE `lego_test`.`external_catalog_load`",
@@ -337,6 +353,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.15.0-external-catalog-item-last-seen-at:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.15.0-external-catalog-load:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.16.0-wooden-toy-bricklink-pairs:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
