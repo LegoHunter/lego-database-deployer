@@ -52,6 +52,10 @@ schema follow it.
   load that last carried a row; the new table `external_catalog_load` holds the newest completed load per
   service and item type. A row not seen in that load is no longer listed. Nothing is deleted or rewritten;
   rows count as listed until the first load of their type after this changeset.
+- `2.16.0-wooden-toy-bricklink-pairs` adds `lego_wooden_toy_bricklink_pair`: the pairs the owner has
+  confirmed between a wooden toys catalog entry and a BrickLink catalog item (HOMELAB-190). BrickLink names
+  most early wooden trains with invented keys, so only a person can pair them. Many to many. A pair links
+  no owned item; an item's own links stay in `item_inventory_external_catalog_item`.
 
 ## The shared pricing changelog
 
