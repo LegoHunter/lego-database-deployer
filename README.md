@@ -56,6 +56,16 @@ schema follow it.
   confirmed between a wooden toys catalog entry and a BrickLink catalog item (HOMELAB-190). BrickLink names
   most early wooden trains with invented keys, so only a person can pair them. Many to many. A pair links
   no owned item; an item's own links stay in `item_inventory_external_catalog_item`.
+- `2.17.0-item-inventory-box-index-internal-notes` adds two nullable columns to `item_inventory`
+  (HOMELAB-216). `box_index` is the item's place in its storage box: with `box_number` it is the key of the
+  item's row in `inventory_index`. It has no foreign key, because the legacy data has items whose place has
+  no row in the box index, and several items can share one place. `internal_notes` holds the owner's own
+  notes and is never shown to a buyer; text for buyers is built from `description`. No row is rewritten.
+- `2.18.0-item-inventory-legacy-reference` adds `item_inventory_legacy_reference`: one row per item that
+  the legacy migration loaded, naming the legacy lot row or transaction line it was made from, the unit
+  number, the legacy uuid and the legacy BrickLink lot id (HOMELAB-217). BrickLink lots and Flickr albums
+  still carry the legacy uuid, so this table is how they are matched to an item. The lot id is a plain
+  reference, not a listing. Only the migration writes here.
 
 ## The shared pricing changelog
 

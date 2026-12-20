@@ -1,0 +1,64 @@
+# The trace from a migrated item back to the legacy database (HOMELAB-217).
+#
+# The migration of the legacy collection gives every item a new uuid. Three things outside this database still
+# carry the legacy uuid: the Remarks of the BrickLink lots, the descriptions of the Flickr albums, and photo
+# folder names. Lot adoption also has to know which legacy BrickLink lot belongs to which item. This table is
+# where both are looked up.
+#
+# One row per migrated item. It names what the item was made from, one of two things:
+#   - a legacy lot row (bricklink_inventory): legacy_bl_inventory_id, with the row's uuid and BrickLink lot id;
+#   - a legacy transaction line (transaction_item), for an item that had no lot row: legacy_item_transaction_id.
+# The migration tool fills exactly one of the two. MySQL Workbench cannot model a CHECK constraint, so the rule
+# is not in the schema: it is the tool's, and its checks prove it after a load.
+#
+# A legacy row with a quantity above 1 became several items. They share the row's id and uuid; unit_number,
+# from 1, tells them apart. So (legacy row, unit_number) is unique and (legacy_uuid, unit_number) finds one item.
+#
+# The BrickLink lot id is a plain reference to what the legacy system had listed. It is not a listing: an
+# item's listings stay in marketplace_listing.
+#
+# Only the migration writes here. An item made in this system has no row.
+#
+# Additive only: one new table, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 2.18.0-item-inventory-legacy-reference
+      author: tvattima
+      comment: item_inventory_legacy_reference, the trace from a migrated item to its legacy row, uuid and BrickLink lot id (HOMELAB-217).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "item_inventory_legacy_reference already exists, so there is nothing to create: marked as run."
+        - not:
+            - tableExists:
+                tableName: item_inventory_legacy_reference
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              CREATE TABLE `${environment-schema}`.`item_inventory_legacy_reference` (
+                `item_inventory_id` INT NOT NULL COMMENT 'The migrated item. One row per item.',
+                `legacy_bl_inventory_id` INT NULL DEFAULT NULL COMMENT 'The legacy lot row the item was made from: bricklink_inventory.bl_inventory_id. NULL when the item was made from a transaction line.',
+                `legacy_item_transaction_id` INT NULL DEFAULT NULL COMMENT 'The legacy transaction line the item was made from, when it had no lot row: transaction_item.item_transaction_id. NULL when the item was made from a lot row.',
+                `unit_number` SMALLINT NOT NULL DEFAULT 1 COMMENT 'Which unit of the legacy row this item is, from 1. Above 1 only where the legacy row had a quantity above 1.',
+                `legacy_uuid` CHAR(32) NULL DEFAULT NULL COMMENT 'The uuid of the legacy lot row as it was, 32 hex characters without hyphens. All units of one lot row share it.',
+                `legacy_bricklink_lot_id` BIGINT NULL DEFAULT NULL COMMENT 'The id of the BrickLink lot the legacy system had for the lot row: bricklink_inventory.inventory_id. A plain reference, not a listing.',
+                PRIMARY KEY (`item_inventory_id`),
+                UNIQUE INDEX `uq_item_inventory_legacy_reference_lot_row_unit` (`legacy_bl_inventory_id` ASC, `unit_number` ASC),
+                UNIQUE INDEX `uq_item_inventory_legacy_reference_line_unit` (`legacy_item_transaction_id` ASC, `unit_number` ASC),
+                INDEX `idx_item_inventory_legacy_reference_uuid` (`legacy_uuid` ASC, `unit_number` ASC),
+                INDEX `idx_item_inventory_legacy_reference_bricklink_lot` (`legacy_bricklink_lot_id` ASC),
+                CONSTRAINT `fk_item_inventory_legacy_reference_item_inventory`
+                  FOREIGN KEY (`item_inventory_id`)
+                  REFERENCES `${environment-schema}`.`item_inventory` (`item_inventory_id`)
+                  ON DELETE RESTRICT
+                  ON UPDATE RESTRICT
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4
+              COMMENT = 'Trace from a migrated item to the legacy row it was made from, with the legacy uuid and BrickLink lot id. Written by the legacy migration only.';
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              DROP TABLE `${environment-schema}`.`item_inventory_legacy_reference`;
