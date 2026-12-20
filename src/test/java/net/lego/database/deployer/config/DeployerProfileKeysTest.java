@@ -19,6 +19,7 @@ class DeployerProfileKeysTest {
     void everyProfileUsesItsOwnDeployerKey() {
         Map<String, String> expected = Map.of(
                 "sandbox", "rasppi5-01-lego-sandbox-deployer",
+                "prod-rehearsal", "rasppi5-01-lego-prod-rehearsal-deployer",
                 "dev", "rasppi5-01-lego-dev-deployer",
                 "prod", "rasppi5-01-lego-prod-deployer",
                 "marketplace-pricing", "rasppi5-01-marketplace-pricing",
@@ -36,6 +37,17 @@ class DeployerProfileKeysTest {
             assertThat(profile(environment).getProperty("target-database.datasource.database-key-name"))
                     .isNotEqualTo("rasppi5-01-lego-" + environment);
         }
+    }
+
+    @Test
+    void theRehearsalProfileBuildsItsOwnSchemaWithItsOwnKey() {
+        Properties rehearsal = profile("prod-rehearsal");
+        Properties prod = profile("prod");
+
+        assertThat(rehearsal.getProperty("spring.liquibase.parameters.environment-schema"))
+                .isEqualTo("lego_prod_rehearsal");
+        assertThat(rehearsal.getProperty("target-database.datasource.database-key-name"))
+                .isNotEqualTo(prod.getProperty("target-database.datasource.database-key-name"));
     }
 
     private static Properties profile(String profile) {

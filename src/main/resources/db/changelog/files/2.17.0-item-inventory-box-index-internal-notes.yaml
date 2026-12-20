@@ -1,0 +1,71 @@
+# Where an item sits in its box, and the owner's internal notes on it (HOMELAB-216).
+#
+# The box index (inventory_index) lists what is in each storage box, one row per place: its key is
+# (box_id, box_index). item_inventory.box_number names the box, and nothing named the place, so an item could
+# not be tied to its row of the box index. box_index is that place.
+#
+# No foreign key to inventory_index. The legacy data it is filled from has items whose place has no row in
+# the box index (2 of 952), and a foreign key would refuse them. Several items can share one place, so the
+# pair is not unique either. The index on (box_number, box_index) serves the lookup.
+#
+# internal_notes is the owner's own text about the item. item_inventory.description is used to build text a
+# buyer reads, so the two are kept apart: internal_notes is never shown to a buyer.
+#
+# Both columns are NULL on every existing row. No row is rewritten.
+#
+# Additive only: two new nullable columns and one index, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 2.17.0-item-inventory-box-index
+      author: tvattima
+      comment: item_inventory.box_index, the item's place in its storage box (HOMELAB-216).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "item_inventory.box_index already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: item_inventory
+                columnName: box_index
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory`
+                ADD COLUMN `box_index` INT NULL COMMENT 'The item''s place in its storage box. With box_number it is the key of the item''s row in inventory_index (box_id, box_index). NULL when the item has no place in the box index.' AFTER `box_number`,
+                ADD INDEX `idx_item_inventory_box_place` (`box_number` ASC, `box_index` ASC);
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory`
+                DROP INDEX `idx_item_inventory_box_place`,
+                DROP COLUMN `box_index`;
+  - changeSet:
+      id: 2.17.0-item-inventory-internal-notes
+      author: tvattima
+      comment: item_inventory.internal_notes, the owner's notes on an item, never shown to a buyer (HOMELAB-216).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "item_inventory.internal_notes already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: item_inventory
+                columnName: internal_notes
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory`
+                ADD COLUMN `internal_notes` VARCHAR(2048) NULL COMMENT 'The owner''s internal notes on the item. Never shown to a buyer: text for buyers is built from description.' AFTER `description`;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory`
+                DROP COLUMN `internal_notes`;

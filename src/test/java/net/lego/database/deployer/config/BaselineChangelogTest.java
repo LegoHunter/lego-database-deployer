@@ -44,7 +44,51 @@ class BaselineChangelogTest {
                         "2.11.0-one-primary-catalog-link", "2.12.0-svendborg-auction-platform",
                         "2.13.0-payment-seller-amount", "2.14.0-catalog-item-type-identity",
                         "2.15.0-external-catalog-item-last-seen-at", "2.15.0-external-catalog-load",
-                        "2.16.0-wooden-toy-bricklink-pairs");
+                        "2.16.0-wooden-toy-bricklink-pairs", "2.17.0-item-inventory-box-index",
+                        "2.17.0-item-inventory-internal-notes", "2.18.0-item-inventory-legacy-reference");
+    }
+
+    @Test
+    void legacyReferenceAddsOneTableAndChangesNothingElse() throws Exception {
+        // HOMELAB-217: one row per migrated item; a lookup by legacy uuid and unit, and one by lot id, use an index.
+        ChangeSet reference = changeSets().get(22);
+        String sql = ((RawSQLChange) reference.getChanges().get(0)).getSql();
+
+        assertThat(reference.getId()).isEqualTo("2.18.0-item-inventory-legacy-reference");
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE `", "DELETE FROM",
+                "ALTER ", "marketplace_listing");
+        assertThat(sql).contains("CREATE TABLE `lego_test`.`item_inventory_legacy_reference`",
+                "PRIMARY KEY (`item_inventory_id`)",
+                "UNIQUE INDEX `uq_item_inventory_legacy_reference_lot_row_unit` (`legacy_bl_inventory_id` ASC, `unit_number` ASC)",
+                "UNIQUE INDEX `uq_item_inventory_legacy_reference_line_unit` (`legacy_item_transaction_id` ASC, `unit_number` ASC)",
+                "INDEX `idx_item_inventory_legacy_reference_uuid` (`legacy_uuid` ASC, `unit_number` ASC)",
+                "INDEX `idx_item_inventory_legacy_reference_bricklink_lot` (`legacy_bricklink_lot_id` ASC)",
+                "`legacy_uuid` CHAR(32) NULL",
+                "REFERENCES `lego_test`.`item_inventory` (`item_inventory_id`)");
+        assertThat(reference.getRollback().getChanges()).hasSize(1);
+    }
+
+    @Test
+    void boxIndexAndInternalNotesAddTwoNullableColumnsAndRewriteNoRow() throws Exception {
+        // HOMELAB-216: both columns are NULL on every existing row, and box_index has no foreign key.
+        ChangeSet boxIndex = changeSets().get(20);
+        ChangeSet internalNotes = changeSets().get(21);
+        String boxIndexSql = ((RawSQLChange) boxIndex.getChanges().get(0)).getSql();
+        String internalNotesSql = ((RawSQLChange) internalNotes.getChanges().get(0)).getSql();
+
+        assertThat(boxIndex.getId()).isEqualTo("2.17.0-item-inventory-box-index");
+        assertThat(internalNotes.getId()).isEqualTo("2.17.0-item-inventory-internal-notes");
+        assertThat(boxIndexSql + internalNotesSql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ",
+                "UPDATE `", "DELETE FROM", "CREATE ", "FOREIGN KEY", "NOT NULL");
+        assertThat(boxIndexSql).contains("ALTER TABLE `lego_test`.`item_inventory`",
+                "ADD COLUMN `box_index` INT NULL",
+                "AFTER `box_number`",
+                "ADD INDEX `idx_item_inventory_box_place` (`box_number` ASC, `box_index` ASC)");
+        assertThat(internalNotesSql).contains("ALTER TABLE `lego_test`.`item_inventory`",
+                "ADD COLUMN `internal_notes` VARCHAR(2048) NULL",
+                "AFTER `description`");
+        assertThat(boxIndex.getRollback().getChanges()).hasSize(1);
+        assertThat(internalNotes.getRollback().getChanges()).hasSize(1);
     }
 
     @Test
@@ -355,6 +399,12 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.15.0-external-catalog-load:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.16.0-wooden-toy-bricklink-pairs:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.17.0-item-inventory-box-index:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.17.0-item-inventory-internal-notes:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.18.0-item-inventory-legacy-reference:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }

@@ -56,6 +56,16 @@ schema follow it.
   confirmed between a wooden toys catalog entry and a BrickLink catalog item (HOMELAB-190). BrickLink names
   most early wooden trains with invented keys, so only a person can pair them. Many to many. A pair links
   no owned item; an item's own links stay in `item_inventory_external_catalog_item`.
+- `2.17.0-item-inventory-box-index-internal-notes` adds two nullable columns to `item_inventory`
+  (HOMELAB-216). `box_index` is the item's place in its storage box: with `box_number` it is the key of the
+  item's row in `inventory_index`. It has no foreign key, because the legacy data has items whose place has
+  no row in the box index, and several items can share one place. `internal_notes` holds the owner's own
+  notes and is never shown to a buyer; text for buyers is built from `description`. No row is rewritten.
+- `2.18.0-item-inventory-legacy-reference` adds `item_inventory_legacy_reference`: one row per item that
+  the legacy migration loaded, naming the legacy lot row or transaction line it was made from, the unit
+  number, the legacy uuid and the legacy BrickLink lot id (HOMELAB-217). BrickLink lots and Flickr albums
+  still carry the legacy uuid, so this table is how they are matched to an item. The lot id is a plain
+  reference, not a listing. Only the migration writes here.
 
 ## The shared pricing changelog
 
@@ -87,6 +97,7 @@ Run `LegoDatabaseDeployerApplication` (IntelliJ or `mvn spring-boot:run`) with:
   | `sandbox` | `rasppi5-01-lego-sandbox-deployer` | `lcms_sandbox_deployer` |
   | `dev` | `rasppi5-01-lego-dev-deployer` | `lcms_dev_deployer` |
   | `prod` | `rasppi5-01-lego-prod-deployer` | `lcms_prod_deployer` |
+  | `prod-rehearsal` | `rasppi5-01-lego-prod-rehearsal-deployer` | `lcms_rehearsal_deployer` |
   | `marketplace-pricing` | `rasppi5-01-marketplace-pricing` | `lcms_pricing_deployer` |
   | `marketplace-pricing-scratch` | `rasppi5-01-marketplace-pricing-scratch` | `lcms_pricing_deployer` |
 
@@ -117,6 +128,10 @@ deployer refuses to touch.
   The deployer cannot run with it, by design.
 - The empty schema and both accounts are created first by
   `00-workspace/ops/lego-prod/setup-lego-prod.sh` in the workspace repository; its README gives the order.
+- `prod-rehearsal` builds `lego_prod_rehearsal`, the database the legacy PROD migration is tried in before it
+  goes into `lego_prod` (HOMELAB-212). It uses the environment changelog, so it gets the same schema. Its
+  account is created by `00-workspace/ops/lego-prod-rehearsal/setup-lego-prod-rehearsal.sh` in the workspace
+  repository; its README gives the order. Apply a changeset to `sandbox` and `dev`, then here, then to `prod`.
 - A PROD run changes the live PROD schema. Run `STATUS` first and read what is pending. Apply a changeset
   to `sandbox` and `dev` before `prod`.
 
