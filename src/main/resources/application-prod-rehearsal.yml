@@ -1,0 +1,28 @@
+# Builds lego_prod_rehearsal, the rehearsal database of the legacy PROD migration (HOMELAB-212).
+#
+# The full migration is tried there before it goes into lego_prod, so the schema is built to the
+# changeset level lego_prod will have. It holds real personal data after a rehearsal and no service
+# ever connects to it.
+#
+# The connection is the rehearsal deployer account (lcms_rehearsal_deployer), which has ALL on
+# lego_prod_rehearsal and nothing anywhere else. Its key lives only in the owner's
+# /dev/config/database-configuration.yml. It cannot reach lego_prod.
+spring:
+  liquibase:
+    parameters:
+      environment-schema: lego_prod_rehearsal
+
+target-database:
+  datasource:
+    database-key-name: rasppi5-01-lego-prod-rehearsal-deployer
+    hikari:
+      connection-timeout: 2345
+      idle-timeout: 3456
+      connection-test-query: SELECT 1
+      initialization-fail-timeout: 10000
+      auto-commit: false
+      login-timeout: 10000
+      minimum-idle: 5
+      maximum-pool-size: 5
+      validation-timeout: 300000
+      pool-name: rasppi5-01-lego-prod-rehearsal-jdbc-pool
