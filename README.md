@@ -87,6 +87,7 @@ Run `LegoDatabaseDeployerApplication` (IntelliJ or `mvn spring-boot:run`) with:
   | `sandbox` | `rasppi5-01-lego-sandbox-deployer` | `lcms_sandbox_deployer` |
   | `dev` | `rasppi5-01-lego-dev-deployer` | `lcms_dev_deployer` |
   | `prod` | `rasppi5-01-lego-prod-deployer` | `lcms_prod_deployer` |
+  | `prod-rehearsal` | `rasppi5-01-lego-prod-rehearsal-deployer` | `lcms_rehearsal_deployer` |
   | `marketplace-pricing` | `rasppi5-01-marketplace-pricing` | `lcms_pricing_deployer` |
   | `marketplace-pricing-scratch` | `rasppi5-01-marketplace-pricing-scratch` | `lcms_pricing_deployer` |
 
@@ -117,6 +118,10 @@ deployer refuses to touch.
   The deployer cannot run with it, by design.
 - The empty schema and both accounts are created first by
   `00-workspace/ops/lego-prod/setup-lego-prod.sh` in the workspace repository; its README gives the order.
+- `prod-rehearsal` builds `lego_prod_rehearsal`, the database the legacy PROD migration is tried in before it
+  goes into `lego_prod` (HOMELAB-212). It uses the environment changelog, so it gets the same schema. Its
+  account is created by `00-workspace/ops/lego-prod-rehearsal/setup-lego-prod-rehearsal.sh` in the workspace
+  repository; its README gives the order. Apply a changeset to `sandbox` and `dev`, then here, then to `prod`.
 - A PROD run changes the live PROD schema. Run `STATUS` first and read what is pending. Apply a changeset
   to `sandbox` and `dev` before `prod`.
 
