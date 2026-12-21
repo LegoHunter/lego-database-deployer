@@ -1,0 +1,7 @@
+price_status_code,price_status_name,price_status_description
+TRANSACTION_PRICE,Transaction Price,The price comes from a document or from the owner's own record of the transaction
+ALLOCATED,Allocated,The total of a lot is known and the owner set this line's share of it
+ESTIMATED,Estimated,The owner's estimate with no document behind it
+CATALOG_PRICE,Catalog Price,A published list price. Not proof of what was paid
+UNKNOWN,Unknown,The price is not known: it cannot be recovered or has not been obtained yet. No price is stored and never 0.00
+UNSPLIT,Unsplit,Part of a lot whose total is known and has not been split over its lines yet

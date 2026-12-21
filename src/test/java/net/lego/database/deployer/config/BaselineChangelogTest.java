@@ -46,7 +46,96 @@ class BaselineChangelogTest {
                         "2.15.0-external-catalog-item-last-seen-at", "2.15.0-external-catalog-load",
                         "2.16.0-wooden-toy-bricklink-pairs", "2.17.0-item-inventory-box-index",
                         "2.17.0-item-inventory-internal-notes", "2.18.0-item-inventory-legacy-reference",
-                        "2.19.0-moc-decal-accessory-reference-data");
+                        "2.19.0-moc-decal-accessory-reference-data",
+                        "2.20.0-cost-type-code-width", "2.20.0-transaction-cost-cost-type-code-width",
+                        "2.20.0-transaction-item-cost-cost-type-code-width",
+                        "2.20.0-cost-types-fees-refund-materials-other", "2.21.0-transactions-notes-width",
+                        "2.22.0-price-status", "2.22.0-price-status-rows", "2.22.0-transaction-item-price-status",
+                        "2.22.0-item-inventory-price-status", "2.22.0-item-inventory-price-status-backfill");
+    }
+
+    @Test
+    void costTypeCodesGetLongerInAllThreeTablesAndKeepTheirForeignKeys() throws Exception {
+        // HOMELAB-209: PAYMENT_FEE and MARKETPLACE_FEE do not fit in VARCHAR(10). One ALTER per changeset.
+        List<String> tables = List.of("cost_type", "transaction_cost", "transaction_item_cost");
+        for (int i = 0; i < tables.size(); i++) {
+            ChangeSet width = changeSets().get(24 + i);
+            String sql = ((RawSQLChange) width.getChanges().get(0)).getSql();
+
+            assertThat(width.getChanges()).hasSize(1);
+            assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE `", "DELETE FROM",
+                    "CREATE ", "FOREIGN KEY", "FOREIGN_KEY_CHECKS");
+            assertThat(sql).contains("ALTER TABLE `lego_test`.`" + tables.get(i) + "`",
+                    "MODIFY COLUMN `cost_type_code` VARCHAR(30) NOT NULL");
+            assertThat(width.getRollback().getChanges()).hasSize(1);
+        }
+        assertThat(changeSets().get(24).getId()).isEqualTo("2.20.0-cost-type-code-width");
+        assertThat(changeSets().get(25).getId()).isEqualTo("2.20.0-transaction-cost-cost-type-code-width");
+        assertThat(changeSets().get(26).getId()).isEqualTo("2.20.0-transaction-item-cost-cost-type-code-width");
+        // The rows come after the columns are wide enough for them.
+        assertThat(changeSets().get(27).getId()).isEqualTo("2.20.0-cost-types-fees-refund-materials-other");
+    }
+
+    @Test
+    void transactionNotesGetLongerAndKeepTheirCharacterSet() throws Exception {
+        // HOMELAB-211: TINYTEXT held 255 bytes. The column stays nullable, in utf8mb3_unicode_ci.
+        ChangeSet notes = changeSets().get(28);
+        String sql = ((RawSQLChange) notes.getChanges().get(0)).getSql();
+
+        assertThat(notes.getId()).isEqualTo("2.21.0-transactions-notes-width");
+        assertThat(notes.getChanges()).hasSize(1);
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE `", "DELETE FROM",
+                "CREATE ", "NOT NULL");
+        assertThat(sql).contains("ALTER TABLE `lego_test`.`transactions`",
+                "MODIFY COLUMN `notes` VARCHAR(2048) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_unicode_ci' NULL DEFAULT NULL");
+        assertThat(notes.getRollback().getChanges()).hasSize(1);
+    }
+
+    @Test
+    void priceStatusAddsOneLookupTableAndOneMandatoryColumnWithADefaultInTwoTables() throws Exception {
+        // HOMELAB-215: parent before children, and a default so that a program that does not know the column
+        // yet can still insert a row.
+        ChangeSet table = changeSets().get(29);
+        ChangeSet rows = changeSets().get(30);
+        ChangeSet line = changeSets().get(31);
+        ChangeSet item = changeSets().get(32);
+        ChangeSet backfill = changeSets().get(33);
+        String tableSql = ((RawSQLChange) table.getChanges().get(0)).getSql();
+        String lineSql = ((RawSQLChange) line.getChanges().get(0)).getSql();
+        String itemSql = ((RawSQLChange) item.getChanges().get(0)).getSql();
+        String backfillSql = ((RawSQLChange) backfill.getChanges().get(0)).getSql();
+
+        assertThat(List.of(table.getId(), rows.getId(), line.getId(), item.getId(), backfill.getId()))
+                .containsExactly("2.22.0-price-status", "2.22.0-price-status-rows", "2.22.0-transaction-item-price-status",
+                        "2.22.0-item-inventory-price-status", "2.22.0-item-inventory-price-status-backfill");
+        assertThat(tableSql + lineSql + itemSql + backfillSql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod",
+                "DROP ", "DELETE FROM");
+        assertThat(tableSql).contains("CREATE TABLE `lego_test`.`price_status`",
+                "`price_status_code` VARCHAR(30) NOT NULL",
+                "PRIMARY KEY (`price_status_code`)");
+        assertThat(lineSql).contains("ALTER TABLE `lego_test`.`transaction_item`",
+                "ADD COLUMN `price_status_code` VARCHAR(30) NOT NULL DEFAULT 'TRANSACTION_PRICE'",
+                "AFTER `transaction_type_code`",
+                "REFERENCES `lego_test`.`price_status` (`price_status_code`)");
+        assertThat(itemSql).contains("ALTER TABLE `lego_test`.`item_inventory`",
+                "ADD COLUMN `price_status_code` VARCHAR(30) NOT NULL DEFAULT 'UNKNOWN'",
+                "AFTER `purchase_price`",
+                "REFERENCES `lego_test`.`price_status` (`price_status_code`)");
+        // The only UPDATE of the round. An item acquired by a line has the status of that line; an item
+        // without one says where its own purchase price is from. Nothing else is rewritten.
+        assertThat(backfillSql).contains("UPDATE `lego_test`.`item_inventory` ii",
+                "SET ii.`price_status_code` = 'TRANSACTION_PRICE'",
+                "WHERE ii.`price_status_code` = 'UNKNOWN'",
+                "ii.`purchase_price` IS NOT NULL",
+                "OR EXISTS (",
+                "FROM `lego_test`.`transaction_item` ti",
+                "JOIN `lego_test`.`transaction_type` tt",
+                "tt.`conversion_factor` > 0");
+        assertThat(backfillSql).doesNotContain("purchase_price` =");
+        assertThat(lineSql + itemSql + tableSql).doesNotContain("UPDATE `");
+        for (ChangeSet changeSet : List.of(table, rows, line, item, backfill)) {
+            assertThat(changeSet.getRollback().getChanges()).hasSize(1);
+        }
     }
 
     @Test
@@ -408,6 +497,26 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.18.0-item-inventory-legacy-reference:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.19.0-moc-decal-accessory-reference-data:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.20.0-cost-type-code-width:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.20.0-transaction-cost-cost-type-code-width:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.20.0-transaction-item-cost-cost-type-code-width:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.20.0-cost-types-fees-refund-materials-other:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.21.0-transactions-notes-width:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-price-status:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-price-status-rows:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-transaction-item-price-status:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-item-inventory-price-status:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-item-inventory-price-status-backfill:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }

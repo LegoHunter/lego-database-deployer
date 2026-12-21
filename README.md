@@ -71,6 +71,18 @@ schema follow it.
   none of which can be listed; five services of the type `THIRDPARTY` (ids 11 to 15), one per maker or shop
   and `COMMISSIONED_DESIGN` for models made to order; and nine transaction platforms (ids 7 to 15):
   `Unknown`, `Retail Store`, `LEGO` and one per shop. Every row carries its id.
+- `2.20.0-cost-type-codes` makes `cost_type_code` longer, `VARCHAR(10)` to `VARCHAR(30)`, in `cost_type`,
+  `transaction_cost` and `transaction_item_cost`, and adds five cost types: `PAYMENT_FEE`,
+  `MARKETPLACE_FEE`, `TAX_REFUND`, `MATERIALS` and `OTHER` (HOMELAB-209). The foreign keys stay in place. One
+  `ALTER` per changeset, because MySQL commits each DDL statement by itself. No row is rewritten.
+- `2.21.0-transactions-notes-width` makes `transactions.notes` a `VARCHAR(2048)`; it was a `TINYTEXT` of 255
+  bytes (HOMELAB-211). Nullable as before, same character set and collation. Existing notes are kept.
+- `2.22.0-price-status` adds the price status, which says how good a price is (HOMELAB-215): the lookup
+  table `price_status` with six rows, and the mandatory column `price_status_code` on `transaction_item` and
+  on `item_inventory`, each with a foreign key. Both columns have a default (`TRANSACTION_PRICE` on a line,
+  `UNKNOWN` on an item), so a program that does not know the column yet can still insert a row. The only
+  rows rewritten are items: one that was acquired by a transaction line gets the status of that line,
+  `TRANSACTION_PRICE`, and so does one that has a purchase price of its own. `purchase_price` is not changed.
 
 ## The shared pricing changelog
 
