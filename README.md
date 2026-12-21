@@ -66,6 +66,11 @@ schema follow it.
   number, the legacy uuid and the legacy BrickLink lot id (HOMELAB-217). BrickLink lots and Flickr albums
   still carry the legacy uuid, so this table is how they are matched to an item. The lot id is a plain
   reference, not a listing. Only the migration writes here.
+- `2.19.0-moc-decal-accessory-reference-data` adds lookup rows for custom models (MOCs), decals and
+  accessories (HOMELAB-213): four inventory states (`UNCONFIRMED`, `NOT_BUILT`, `NOT_RECEIVED`, `APPLIED`),
+  none of which can be listed; five services of the type `THIRDPARTY` (ids 11 to 15), one per maker or shop
+  and `COMMISSIONED_DESIGN` for models made to order; and nine transaction platforms (ids 7 to 15):
+  `Unknown`, `Retail Store`, `LEGO` and one per shop. Every row carries its id.
 
 ## The shared pricing changelog
 
