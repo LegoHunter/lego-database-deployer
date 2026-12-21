@@ -40,7 +40,8 @@ class ReferenceDataChangelogTest {
         // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184),
         // plus Unknown, Retail Store, LEGO and six shops from 2.19.0 (HOMELAB-213).
         EXPECTED_ROWS.put("transaction_platform", 15);
-        EXPECTED_ROWS.put("payment_platform", 2);
+        // 2 from 2.1.0-reference-data, plus eBay from 2.24.0 (HOMELAB-219).
+        EXPECTED_ROWS.put("payment_platform", 3);
         EXPECTED_ROWS.put("carrier", 4);
         EXPECTED_ROWS.put("item_inventory_sale_intent", 3);
         // 5 from 2.1.0-reference-data, plus UNCONFIRMED, NOT_BUILT, NOT_RECEIVED and APPLIED from 2.19.0 (HOMELAB-213).
@@ -96,6 +97,11 @@ class ReferenceDataChangelogTest {
                 .as("the LEGO service provides a catalog (HOMELAB-161)").isEqualTo("1");
         assertThat(value("SELECT transaction_platform_name FROM transaction_platform WHERE transaction_platform_id = 6"))
                 .as("the sixth transaction platform (HOMELAB-184)").isEqualTo("Svendborg Auktionerne ApS");
+        assertThat(value("SELECT payment_platform_name || ' ' || payment_platform_url FROM payment_platform"
+                + " WHERE payment_platform_id = 3"))
+                .as("the third payment platform (HOMELAB-219)").isEqualTo("eBay https://www.ebay.com/");
+        assertThat(value("SELECT payment_platform_name FROM payment_platform WHERE payment_platform_id = 1"))
+                .isEqualTo("PayPal");
 
         update();
         assertRowCounts();
