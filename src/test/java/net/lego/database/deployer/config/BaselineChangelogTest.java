@@ -121,10 +121,17 @@ class BaselineChangelogTest {
                 "ADD COLUMN `price_status_code` VARCHAR(30) NOT NULL DEFAULT 'UNKNOWN'",
                 "AFTER `purchase_price`",
                 "REFERENCES `lego_test`.`price_status` (`price_status_code`)");
-        // The only UPDATE of the round: an item that has a price says where it is from; nothing else is rewritten.
-        assertThat(backfillSql).contains("UPDATE `lego_test`.`item_inventory`",
-                "SET `price_status_code` = 'TRANSACTION_PRICE'",
-                "WHERE `purchase_price` IS NOT NULL");
+        // The only UPDATE of the round. An item acquired by a line has the status of that line; an item
+        // without one says where its own purchase price is from. Nothing else is rewritten.
+        assertThat(backfillSql).contains("UPDATE `lego_test`.`item_inventory` ii",
+                "SET ii.`price_status_code` = 'TRANSACTION_PRICE'",
+                "WHERE ii.`price_status_code` = 'UNKNOWN'",
+                "ii.`purchase_price` IS NOT NULL",
+                "OR EXISTS (",
+                "FROM `lego_test`.`transaction_item` ti",
+                "JOIN `lego_test`.`transaction_type` tt",
+                "tt.`conversion_factor` > 0");
+        assertThat(backfillSql).doesNotContain("purchase_price` =");
         assertThat(lineSql + itemSql + tableSql).doesNotContain("UPDATE `");
         for (ChangeSet changeSet : List.of(table, rows, line, item, backfill)) {
             assertThat(changeSet.getRollback().getChanges()).hasSize(1);

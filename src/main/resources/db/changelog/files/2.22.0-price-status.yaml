@@ -18,8 +18,12 @@
 #   transaction_item  TRANSACTION_PRICE  a line entered through the service is the owner's own record
 #   item_inventory    UNKNOWN            an item states no price until something writes one
 #
-# Existing rows: every line gets TRANSACTION_PRICE (the column default does that); an item gets
-# TRANSACTION_PRICE where purchase_price is filled and UNKNOWN where it is empty (the last changeset).
+# Existing rows: every line gets TRANSACTION_PRICE (the column default does that). An item that was acquired
+# by a line has the status of that line, so it gets TRANSACTION_PRICE too; the price of such an item is the
+# PRICE cost of its line, in the currency that was paid, and its purchase_price stays empty. An item without
+# an acquisition line gets TRANSACTION_PRICE where purchase_price is filled and keeps UNKNOWN where it is
+# empty (the last changeset). An acquisition line is one whose transaction type has a positive
+# conversion_factor.
 #
 # Parent before children: the table, then its rows, then the columns that refer to them. Each DDL statement
 # is a changeset of its own, because MySQL commits every DDL statement by itself.
@@ -140,17 +144,24 @@ databaseChangeLog:
   - changeSet:
       id: 2.22.0-item-inventory-price-status-backfill
       author: tvattima
-      comment: Items that have a purchase price get the status TRANSACTION_PRICE; the others keep UNKNOWN (HOMELAB-215).
+      comment: Items acquired by a line, and items that have a purchase price, get TRANSACTION_PRICE; the others keep UNKNOWN (HOMELAB-215).
       changes:
         - sql:
             dbms: mysql
             splitStatements: true
             stripComments: false
             sql: |
-              UPDATE `${environment-schema}`.`item_inventory`
-                SET `price_status_code` = 'TRANSACTION_PRICE'
-                WHERE `purchase_price` IS NOT NULL
-                  AND `price_status_code` = 'UNKNOWN';
+              UPDATE `${environment-schema}`.`item_inventory` ii
+                SET ii.`price_status_code` = 'TRANSACTION_PRICE'
+                WHERE ii.`price_status_code` = 'UNKNOWN'
+                  AND (ii.`purchase_price` IS NOT NULL
+                    OR EXISTS (
+                      SELECT 1
+                        FROM `${environment-schema}`.`transaction_item` ti
+                        JOIN `${environment-schema}`.`transaction_type` tt
+                          ON tt.`transaction_type_code` = ti.`transaction_type_code`
+                        WHERE ti.`item_inventory_id` = ii.`item_inventory_id`
+                          AND tt.`conversion_factor` > 0));
       rollback:
         - sql:
             dbms: mysql

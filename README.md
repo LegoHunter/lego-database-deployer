@@ -81,7 +81,8 @@ schema follow it.
   table `price_status` with six rows, and the mandatory column `price_status_code` on `transaction_item` and
   on `item_inventory`, each with a foreign key. Both columns have a default (`TRANSACTION_PRICE` on a line,
   `UNKNOWN` on an item), so a program that does not know the column yet can still insert a row. The only
-  rows rewritten are items that already have a purchase price: they get `TRANSACTION_PRICE`.
+  rows rewritten are items: one that was acquired by a transaction line gets the status of that line,
+  `TRANSACTION_PRICE`, and so does one that has a purchase price of its own. `purchase_price` is not changed.
 
 ## The shared pricing changelog
 
