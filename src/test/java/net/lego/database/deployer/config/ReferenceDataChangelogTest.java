@@ -34,7 +34,8 @@ class ReferenceDataChangelogTest {
         // 8 from 2.1.0-reference-data, plus (1, CATALOG) from 2.10.0-lego-catalog-capability (HOMELAB-161).
         EXPECTED_ROWS.put("external_service_capability", 9);
         EXPECTED_ROWS.put("condition", 11);
-        EXPECTED_ROWS.put("cost_type", 6);
+        // 6 from 2.1.0-reference-data, plus two fees, the tax refund, materials and other from 2.20.0 (HOMELAB-209).
+        EXPECTED_ROWS.put("cost_type", 11);
         EXPECTED_ROWS.put("transaction_type", 10);
         // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184),
         // plus Unknown, Retail Store, LEGO and six shops from 2.19.0 (HOMELAB-213).
@@ -44,6 +45,8 @@ class ReferenceDataChangelogTest {
         EXPECTED_ROWS.put("item_inventory_sale_intent", 3);
         // 5 from 2.1.0-reference-data, plus UNCONFIRMED, NOT_BUILT, NOT_RECEIVED and APPLIED from 2.19.0 (HOMELAB-213).
         EXPECTED_ROWS.put("item_inventory_state", 9);
+        // New table of 2.22.0 (HOMELAB-215).
+        EXPECTED_ROWS.put("price_status", 6);
     }
 
     private JdbcDataSource dataSource;
@@ -61,7 +64,7 @@ class ReferenceDataChangelogTest {
                   PRIMARY KEY (external_service_id, capability_code));
                 CREATE TABLE condition (condition_id INT PRIMARY KEY, condition_code VARCHAR(4),
                   condition_description VARCHAR(45), condition_text VARCHAR(255));
-                CREATE TABLE cost_type (cost_type_code VARCHAR(16) PRIMARY KEY, cost_type_name VARCHAR(45),
+                CREATE TABLE cost_type (cost_type_code VARCHAR(30) PRIMARY KEY, cost_type_name VARCHAR(45),
                   cost_type_description VARCHAR(255));
                 CREATE TABLE transaction_type (transaction_type_code VARCHAR(2) PRIMARY KEY,
                   transaction_type_description VARCHAR(45), conversion_factor INT);
@@ -75,6 +78,8 @@ class ReferenceDataChangelogTest {
                   sale_intent_name VARCHAR(64), sale_intent_description VARCHAR(255), active BOOLEAN, sort_order INT);
                 CREATE TABLE item_inventory_state (inventory_state_code VARCHAR(32) PRIMARY KEY,
                   inventory_state_name VARCHAR(64), inventory_state_description VARCHAR(255), active BOOLEAN, sort_order INT);
+                CREATE TABLE price_status (price_status_code VARCHAR(30) PRIMARY KEY,
+                  price_status_name VARCHAR(100), price_status_description VARCHAR(500));
                 """);
     }
 
@@ -113,6 +118,25 @@ class ReferenceDataChangelogTest {
         assertThat(value("SELECT GROUP_CONCAT(transaction_platform_name ORDER BY transaction_platform_id SEPARATOR ',') FROM transaction_platform WHERE transaction_platform_id > 6"))
                 .isEqualTo("Unknown,Retail Store,LEGO,Brick Model Railroader,Brick Train Depot,Fx Bricks,OKBrickWorks,Rebrickable,Etsy");
         assertThat(value("SELECT MAX(transaction_platform_id) FROM transaction_platform")).isEqualTo("15");
+    }
+
+    @Test
+    void theNewCostTypesAndThePriceStatusesAreLoaded() throws Exception {
+        update();
+
+        // HOMELAB-209: the two fee codes are the ones that did not fit in ten characters.
+        assertThat(value("SELECT GROUP_CONCAT(cost_type_code ORDER BY cost_type_code SEPARATOR ',') FROM cost_type"))
+                .isEqualTo("DISCOUNT,FEE,INSURANCE,MARKETPLACE_FEE,MATERIALS,OTHER,PAYMENT_FEE,PRICE,SHIPPING,TAX,TAX_REFUND");
+        assertThat(value("SELECT COUNT(*) FROM cost_type WHERE cost_type_name IS NULL OR cost_type_description IS NULL"))
+                .as("every cost type has a name and a description").isEqualTo("0");
+        assertThat(value("SELECT cost_type_name FROM cost_type WHERE cost_type_code = 'MARKETPLACE_FEE'")).isEqualTo("Marketplace Fee");
+        // HOMELAB-215
+        assertThat(value("SELECT GROUP_CONCAT(price_status_code ORDER BY price_status_code SEPARATOR ',') FROM price_status"))
+                .isEqualTo("ALLOCATED,CATALOG_PRICE,ESTIMATED,TRANSACTION_PRICE,UNKNOWN,UNSPLIT");
+        assertThat(value("SELECT COUNT(*) FROM price_status WHERE price_status_name IS NULL OR price_status_description IS NULL"))
+                .as("every price status has a name and a description").isEqualTo("0");
+        assertThat(value("SELECT price_status_name FROM price_status WHERE price_status_code = 'TRANSACTION_PRICE'"))
+                .isEqualTo("Transaction Price");
     }
 
     @Test

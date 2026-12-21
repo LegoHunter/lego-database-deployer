@@ -1,0 +1,30 @@
+# Longer notes on a transaction (HOMELAB-211).
+#
+# transactions.notes was a TINYTEXT, which holds 255 bytes. The legacy PROD migration writes more than the
+# legacy system did: a purchase paid in a foreign currency keeps its legacy amounts, and the foreign amounts
+# and the payment date go into the notes, next to any legacy note. The column becomes VARCHAR(2048).
+#
+# It stays nullable and keeps its character set and collation (utf8mb3, utf8mb3_unicode_ci). MySQL rebuilds
+# the table for this change; every existing note fits and is kept as it is.
+#
+# The other notes columns (transaction_item, transaction_cost, transaction_item_cost) are TEXT already.
+databaseChangeLog:
+  - changeSet:
+      id: 2.21.0-transactions-notes-width
+      author: tvattima
+      comment: transactions.notes becomes VARCHAR(2048) (HOMELAB-211).
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transactions`
+                MODIFY COLUMN `notes` VARCHAR(2048) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_unicode_ci' NULL DEFAULT NULL;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transactions`
+                MODIFY COLUMN `notes` TINYTEXT CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_unicode_ci' NULL DEFAULT NULL;

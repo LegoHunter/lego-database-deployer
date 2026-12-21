@@ -1,0 +1,6 @@
+cost_type_code,cost_type_name,cost_type_description
+PAYMENT_FEE,Payment Fee,The fee a payment provider such as PayPal charges on a payment
+MARKETPLACE_FEE,Marketplace Fee,The fee a marketplace such as BrickLink or eBay charges on a sale
+TAX_REFUND,Tax Refund,Sales tax refunded on a purchase such as an export order. Recorded for the whole transaction and not spread over its items
+MATERIALS,Materials,Materials the designer of a commissioned model used while designing it. Not the pieces of the finished model
+OTHER,Other,A cost that no other type covers. The notes of the cost row say what it was

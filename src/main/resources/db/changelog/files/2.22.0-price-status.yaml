@@ -1,0 +1,161 @@
+# How good a price is: the price status (HOMELAB-215).
+#
+# Much of the cost history of the collection cannot be recovered, and the data must say so instead of
+# showing a zero. Every price gets a status from a new lookup table:
+#   TRANSACTION_PRICE  from a document or the owner's own record
+#   ALLOCATED          the lot total is known; the owner set this line's share
+#   ESTIMATED          the owner's estimate, no document behind it
+#   CATALOG_PRICE      a published list price, not proof of what was paid
+#   UNKNOWN            not known; no price is stored, never 0.00
+#   UNSPLIT            part of a lot whose total is known and not yet split
+# More statuses can be added later as rows, without a schema change.
+#
+# Two columns carry it, both mandatory, both with a foreign key to price_status:
+#   transaction_item.price_status_code  the cost of an acquisition line or the revenue of a disposal line
+#   item_inventory.price_status_code    item_inventory.purchase_price of the same row
+#
+# Each column has a default, so that a program which does not know the column yet can still insert a row:
+#   transaction_item  TRANSACTION_PRICE  a line entered through the service is the owner's own record
+#   item_inventory    UNKNOWN            an item states no price until something writes one
+#
+# Existing rows: every line gets TRANSACTION_PRICE (the column default does that); an item gets
+# TRANSACTION_PRICE where purchase_price is filled and UNKNOWN where it is empty (the last changeset).
+#
+# Parent before children: the table, then its rows, then the columns that refer to them. Each DDL statement
+# is a changeset of its own, because MySQL commits every DDL statement by itself.
+databaseChangeLog:
+  - changeSet:
+      id: 2.22.0-price-status
+      author: tvattima
+      comment: price_status, the lookup table that says how good a price is (HOMELAB-215).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "price_status already exists, so there is nothing to create: marked as run."
+        - not:
+            - tableExists:
+                tableName: price_status
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              CREATE TABLE `${environment-schema}`.`price_status` (
+                `price_status_code` VARCHAR(30) NOT NULL COMMENT 'Stable code that says how good a price is, such as TRANSACTION_PRICE, ALLOCATED, ESTIMATED, CATALOG_PRICE, UNKNOWN or UNSPLIT.',
+                `price_status_name` VARCHAR(100) NOT NULL COMMENT 'Human-readable name of the price status.',
+                `price_status_description` VARCHAR(500) NULL DEFAULT NULL COMMENT 'What the status says about the price, and whether a price is stored with it.',
+                PRIMARY KEY (`price_status_code`))
+              ENGINE = InnoDB
+              COMMENT = 'Lookup table that says how good a recorded price is: from a document, allocated from a lot, estimated, a list price, unknown, or part of an unsplit lot.';
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              DROP TABLE `${environment-schema}`.`price_status`;
+  - changeSet:
+      id: 2.22.0-price-status-rows
+      author: tvattima
+      comment: The six price statuses (HOMELAB-215).
+      changes:
+        - loadUpdateData:
+            tableName: price_status
+            primaryKey: price_status_code
+            file: ../data/2.22.0-reference-data/price_status.csv
+            relativeToChangelogFile: true
+            separator: ','
+            encoding: UTF-8
+      rollback:
+        - delete:
+            tableName: price_status
+            where: price_status_code IN ('TRANSACTION_PRICE', 'ALLOCATED', 'ESTIMATED', 'CATALOG_PRICE', 'UNKNOWN', 'UNSPLIT')
+  - changeSet:
+      id: 2.22.0-transaction-item-price-status
+      author: tvattima
+      comment: transaction_item.price_status_code, how good the price of the line is (HOMELAB-215).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "transaction_item.price_status_code already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: transaction_item
+                columnName: price_status_code
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transaction_item`
+                ADD COLUMN `price_status_code` VARCHAR(30) NOT NULL DEFAULT 'TRANSACTION_PRICE' COMMENT 'How good the price of this line is: the cost of an acquisition line or the revenue of a disposal line. An item with an acquisition line has the status of that line.' AFTER `transaction_type_code`,
+                ADD INDEX `fk_transaction_item_price_status1_idx` (`price_status_code` ASC),
+                ADD CONSTRAINT `fk_transaction_item_price_status1`
+                  FOREIGN KEY (`price_status_code`)
+                  REFERENCES `${environment-schema}`.`price_status` (`price_status_code`)
+                  ON DELETE RESTRICT
+                  ON UPDATE RESTRICT;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transaction_item`
+                DROP FOREIGN KEY `fk_transaction_item_price_status1`,
+                DROP INDEX `fk_transaction_item_price_status1_idx`,
+                DROP COLUMN `price_status_code`;
+  - changeSet:
+      id: 2.22.0-item-inventory-price-status
+      author: tvattima
+      comment: item_inventory.price_status_code, how good purchase_price of the same row is (HOMELAB-215).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "item_inventory.price_status_code already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: item_inventory
+                columnName: price_status_code
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory`
+                ADD COLUMN `price_status_code` VARCHAR(30) NOT NULL DEFAULT 'UNKNOWN' COMMENT 'How good purchase_price of this row is. purchase_price is empty when the status is UNKNOWN; an unknown price is never stored as 0.00.' AFTER `purchase_price`,
+                ADD INDEX `fk_item_inventory_price_status1_idx` (`price_status_code` ASC),
+                ADD CONSTRAINT `fk_item_inventory_price_status1`
+                  FOREIGN KEY (`price_status_code`)
+                  REFERENCES `${environment-schema}`.`price_status` (`price_status_code`)
+                  ON DELETE RESTRICT
+                  ON UPDATE RESTRICT;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`item_inventory`
+                DROP FOREIGN KEY `fk_item_inventory_price_status1`,
+                DROP INDEX `fk_item_inventory_price_status1_idx`,
+                DROP COLUMN `price_status_code`;
+  - changeSet:
+      id: 2.22.0-item-inventory-price-status-backfill
+      author: tvattima
+      comment: Items that have a purchase price get the status TRANSACTION_PRICE; the others keep UNKNOWN (HOMELAB-215).
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              UPDATE `${environment-schema}`.`item_inventory`
+                SET `price_status_code` = 'TRANSACTION_PRICE'
+                WHERE `purchase_price` IS NOT NULL
+                  AND `price_status_code` = 'UNKNOWN';
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              UPDATE `${environment-schema}`.`item_inventory`
+                SET `price_status_code` = 'UNKNOWN'
+                WHERE `price_status_code` = 'TRANSACTION_PRICE';

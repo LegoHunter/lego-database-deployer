@@ -1,0 +1,96 @@
+# Longer cost type codes, and five new cost types (HOMELAB-209).
+#
+# cost_type_code was VARCHAR(10) in the three tables that have it: cost_type (its primary key), and
+# transaction_cost and transaction_item_cost (each with a foreign key to cost_type). Two of the new codes do
+# not fit: PAYMENT_FEE has 11 characters and MARKETPLACE_FEE has 15. The column becomes VARCHAR(30), the
+# width most code columns of the schema have.
+#
+# The foreign keys stay in place. MySQL allows a VARCHAR column of a foreign key to be made longer as long as
+# the number of length bytes does not change, and it does not here (40 bytes before, 120 after, with utf8mb4).
+# Each ALTER is a changeset of its own: MySQL commits every DDL statement by itself, so a failure in one
+# leaves the earlier ones recorded and a re-run continues where it stopped.
+#
+# No row is rewritten: the existing codes keep their values.
+#
+# The new cost types:
+#   PAYMENT_FEE      the fee of a payment provider, such as PayPal
+#   MARKETPLACE_FEE  the fee of a marketplace, such as BrickLink or eBay
+#   TAX_REFUND       sales tax refunded on a purchase, a cost of the whole transaction
+#   MATERIALS        materials the designer of a commissioned model used while designing it
+#   OTHER            a cost that no other type covers; the notes of the cost row say what it was
+# The existing FEE stays. The rows have their own CSV: the CSVs of earlier changesets are never edited.
+# loadUpdateData upserts by primary key, so a database that already holds a row is left as it is.
+databaseChangeLog:
+  - changeSet:
+      id: 2.20.0-cost-type-code-width
+      author: tvattima
+      comment: cost_type.cost_type_code becomes VARCHAR(30) (HOMELAB-209).
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`cost_type`
+                MODIFY COLUMN `cost_type_code` VARCHAR(30) NOT NULL;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`cost_type`
+                MODIFY COLUMN `cost_type_code` VARCHAR(10) NOT NULL;
+  - changeSet:
+      id: 2.20.0-transaction-cost-cost-type-code-width
+      author: tvattima
+      comment: transaction_cost.cost_type_code becomes VARCHAR(30) (HOMELAB-209).
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transaction_cost`
+                MODIFY COLUMN `cost_type_code` VARCHAR(30) NOT NULL;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transaction_cost`
+                MODIFY COLUMN `cost_type_code` VARCHAR(10) NOT NULL;
+  - changeSet:
+      id: 2.20.0-transaction-item-cost-cost-type-code-width
+      author: tvattima
+      comment: transaction_item_cost.cost_type_code becomes VARCHAR(30) (HOMELAB-209).
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transaction_item_cost`
+                MODIFY COLUMN `cost_type_code` VARCHAR(30) NOT NULL;
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${environment-schema}`.`transaction_item_cost`
+                MODIFY COLUMN `cost_type_code` VARCHAR(10) NOT NULL;
+  - changeSet:
+      id: 2.20.0-cost-types-fees-refund-materials-other
+      author: tvattima
+      comment: Cost types PAYMENT_FEE, MARKETPLACE_FEE, TAX_REFUND, MATERIALS and OTHER (HOMELAB-209).
+      changes:
+        - loadUpdateData:
+            tableName: cost_type
+            primaryKey: cost_type_code
+            file: ../data/2.20.0-reference-data/cost_type.csv
+            relativeToChangelogFile: true
+            separator: ','
+            encoding: UTF-8
+      rollback:
+        - delete:
+            tableName: cost_type
+            where: cost_type_code IN ('PAYMENT_FEE', 'MARKETPLACE_FEE', 'TAX_REFUND', 'MATERIALS', 'OTHER')
