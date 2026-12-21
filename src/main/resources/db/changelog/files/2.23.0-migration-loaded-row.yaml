@@ -1,0 +1,48 @@
+# The ledger of the legacy migration: every row it loads into a table the services also write (HOMELAB-218).
+#
+# The migration of the legacy collection loads orders, payments and shipments into tables that the order poll
+# and the other services write too. Before a load is repeated, the tool removes what it loaded before, and it
+# must remove only that. It also refuses to run once a service has written a row of its own. Both need to
+# tell the tool's rows from the services' rows, and nothing in those tables says which is which. This table
+# does: the tool writes one row here for each row it loads, in the same database transaction.
+#
+# One row names one loaded row: the table it is in and its primary key value. Every table recorded here has a
+# primary key of one whole number. A row of transaction_item_shipment, which has a key of two columns, is not
+# recorded: it belongs to its shipment, and the shipment is.
+#
+# run_id is the id of the load that wrote the row, as in the run report of the tool.
+#
+# No foreign key: the rows named are in several tables. Only the migration tool reads or writes here.
+#
+# Additive only: one new table, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 2.23.0-migration-loaded-row
+      author: tvattima
+      comment: migration_loaded_row, the legacy migration's ledger of the rows it loads into tables the services also write (HOMELAB-218).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "migration_loaded_row already exists, so there is nothing to create: marked as run."
+        - not:
+            - tableExists:
+                tableName: migration_loaded_row
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              CREATE TABLE `${environment-schema}`.`migration_loaded_row` (
+                `table_name` VARCHAR(64) NOT NULL COMMENT 'The table the loaded row is in.',
+                `row_id` BIGINT NOT NULL COMMENT 'The primary key value of the loaded row.',
+                `run_id` CHAR(36) NOT NULL COMMENT 'The id of the load that wrote the row, as in the run report of the migration tool.',
+                PRIMARY KEY (`table_name`, `row_id`),
+                INDEX `idx_migration_loaded_row_run` (`run_id` ASC)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4
+              COMMENT = 'Ledger of the legacy migration: one row for each row it loaded into a table the services also write. Written by the legacy migration only.';
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              DROP TABLE `${environment-schema}`.`migration_loaded_row`;

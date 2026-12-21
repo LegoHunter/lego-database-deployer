@@ -83,6 +83,13 @@ schema follow it.
   `UNKNOWN` on an item), so a program that does not know the column yet can still insert a row. The only
   rows rewritten are items: one that was acquired by a transaction line gets the status of that line,
   `TRANSACTION_PRICE`, and so does one that has a purchase price of its own. `purchase_price` is not changed.
+- `2.23.0-migration-loaded-row` adds `migration_loaded_row`, the ledger of the legacy migration
+  (HOMELAB-218): one row for each row the tool loads into a table the services also write (orders, payments,
+  shipments), with the table name, the row's id and the id of the load. The tool removes its own rows by it
+  before a repeated load and refuses to run when such a table holds a row the ledger does not name. No
+  foreign key; only the migration tool reads or writes it. Additive only.
+- `2.24.0-ebay-payment-platform` adds payment platform 3, `eBay` (HOMELAB-219), for the payouts of sales on
+  eBay. One lookup row; existing rows are unchanged.
 
 ## The shared pricing changelog
 

@@ -51,7 +51,26 @@ class BaselineChangelogTest {
                         "2.20.0-transaction-item-cost-cost-type-code-width",
                         "2.20.0-cost-types-fees-refund-materials-other", "2.21.0-transactions-notes-width",
                         "2.22.0-price-status", "2.22.0-price-status-rows", "2.22.0-transaction-item-price-status",
-                        "2.22.0-item-inventory-price-status", "2.22.0-item-inventory-price-status-backfill");
+                        "2.22.0-item-inventory-price-status", "2.22.0-item-inventory-price-status-backfill",
+                        "2.23.0-migration-loaded-row", "2.24.0-ebay-payment-platform");
+    }
+
+    @Test
+    void theMigrationLedgerAddsOneTableWithoutAForeignKeyAndChangesNothingElse() throws Exception {
+        // HOMELAB-218: one row per loaded row, found by table and id; the rows of one load are found by an index.
+        ChangeSet ledger = changeSets().get(34);
+        String sql = ((RawSQLChange) ledger.getChanges().get(0)).getSql();
+
+        assertThat(ledger.getId()).isEqualTo("2.23.0-migration-loaded-row");
+        assertThat(sql).doesNotContain("lego_dev", "lego_sandbox", "lego_prod", "DROP ", "UPDATE `", "DELETE FROM",
+                "ALTER ", "FOREIGN KEY");
+        assertThat(sql).contains("CREATE TABLE `lego_test`.`migration_loaded_row`",
+                "`table_name` VARCHAR(64) NOT NULL",
+                "`row_id` BIGINT NOT NULL",
+                "`run_id` CHAR(36) NOT NULL",
+                "PRIMARY KEY (`table_name`, `row_id`)",
+                "INDEX `idx_migration_loaded_row_run` (`run_id` ASC)");
+        assertThat(ledger.getRollback().getChanges()).hasSize(1);
     }
 
     @Test
@@ -517,6 +536,10 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-item-inventory-price-status:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.22.0-item-inventory-price-status-backfill:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.23.0-migration-loaded-row:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.24.0-ebay-payment-platform:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
