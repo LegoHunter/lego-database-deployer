@@ -1,0 +1,6 @@
+external_service_id,service_code,display_name,service_url,external_service_type_id
+11,OKBRICKWORKS,OKBrickWorks,https://okbrickworks.com,4
+12,FX_BRICKS,Fx Bricks,https://www.fxbricks.com,4
+13,BRICK_TRAIN_DEPOT,Brick Train Depot,https://bricktraindepot.com,4
+14,BULLETBRICKS_TRAINS,BulletbricksTrains,https://www.etsy.com/shop/BulletbricksTrains,4
+15,COMMISSIONED_DESIGN,Commissioned design,NULL,4

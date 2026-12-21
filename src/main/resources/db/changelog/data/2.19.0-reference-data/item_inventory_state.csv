@@ -1,0 +1,5 @@
+inventory_state_code,inventory_state_name,inventory_state_description,active,sort_order
+UNCONFIRMED,Unconfirmed,Item is in the records but the owner has not yet confirmed that it is held. It should not be listed.,1,60
+NOT_BUILT,Not Built,Custom model (MOC) that is not built yet. It should not be listed and becomes AVAILABLE when it is built.,1,70
+NOT_RECEIVED,Not Received,Item has been paid for but has not been received. It should not be listed.,1,80
+APPLIED,Applied,Decals or stickers that are on a model and can no longer be sold on their own. They should not be listed.,1,90

@@ -29,18 +29,21 @@ class ReferenceDataChangelogTest {
 
     static {
         EXPECTED_ROWS.put("external_service_type", 5);
-        EXPECTED_ROWS.put("external_service", 10);
+        // 10 from 2.1.0-reference-data, plus five makers and shops from 2.19.0 (HOMELAB-213).
+        EXPECTED_ROWS.put("external_service", 15);
         // 8 from 2.1.0-reference-data, plus (1, CATALOG) from 2.10.0-lego-catalog-capability (HOMELAB-161).
         EXPECTED_ROWS.put("external_service_capability", 9);
         EXPECTED_ROWS.put("condition", 11);
         EXPECTED_ROWS.put("cost_type", 6);
         EXPECTED_ROWS.put("transaction_type", 10);
-        // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184).
-        EXPECTED_ROWS.put("transaction_platform", 6);
+        // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184),
+        // plus Unknown, Retail Store, LEGO and six shops from 2.19.0 (HOMELAB-213).
+        EXPECTED_ROWS.put("transaction_platform", 15);
         EXPECTED_ROWS.put("payment_platform", 2);
         EXPECTED_ROWS.put("carrier", 4);
         EXPECTED_ROWS.put("item_inventory_sale_intent", 3);
-        EXPECTED_ROWS.put("item_inventory_state", 5);
+        // 5 from 2.1.0-reference-data, plus UNCONFIRMED, NOT_BUILT, NOT_RECEIVED and APPLIED from 2.19.0 (HOMELAB-213).
+        EXPECTED_ROWS.put("item_inventory_state", 9);
     }
 
     private JdbcDataSource dataSource;
@@ -94,6 +97,25 @@ class ReferenceDataChangelogTest {
     }
 
     @Test
+    void theRowsForMocsDecalsAndAccessoriesCarryTheirIds() throws Exception {
+        // HOMELAB-213: no id is generated, so every environment gets the same ones.
+        update();
+
+        assertThat(value("SELECT GROUP_CONCAT(inventory_state_code ORDER BY sort_order SEPARATOR ',') FROM item_inventory_state WHERE sort_order > 50"))
+                .isEqualTo("UNCONFIRMED,NOT_BUILT,NOT_RECEIVED,APPLIED");
+        assertThat(value("SELECT COUNT(*) FROM item_inventory_state WHERE active = TRUE")).isEqualTo("9");
+        assertThat(value("SELECT GROUP_CONCAT(service_code ORDER BY external_service_id SEPARATOR ',') FROM external_service WHERE external_service_id > 10"))
+                .isEqualTo("OKBRICKWORKS,FX_BRICKS,BRICK_TRAIN_DEPOT,BULLETBRICKS_TRAINS,COMMISSIONED_DESIGN");
+        assertThat(value("SELECT COUNT(*) FROM external_service WHERE external_service_id > 10 AND external_service_type_id = 4"))
+                .as("all five are third-party producers").isEqualTo("5");
+        assertThat(value("SELECT service_url FROM external_service WHERE service_code = 'COMMISSIONED_DESIGN'"))
+                .as("not a shop, so no web address").isNull();
+        assertThat(value("SELECT GROUP_CONCAT(transaction_platform_name ORDER BY transaction_platform_id SEPARATOR ',') FROM transaction_platform WHERE transaction_platform_id > 6"))
+                .isEqualTo("Unknown,Retail Store,LEGO,Brick Model Railroader,Brick Train Depot,Fx Bricks,OKBrickWorks,Rebrickable,Etsy");
+        assertThat(value("SELECT MAX(transaction_platform_id) FROM transaction_platform")).isEqualTo("15");
+    }
+
+    @Test
     void aDatabaseThatAlreadyHoldsTheRowsIsLeftAsItIs() throws Exception {
         // lego_sandbox: identical rows already present, plus one row the changeset does not know.
         execute("""
@@ -104,7 +126,7 @@ class ReferenceDataChangelogTest {
 
         update();
 
-        assertThat(count("external_service")).isEqualTo(10);
+        assertThat(count("external_service")).isEqualTo(15);
         assertThat(count("external_service_type")).isEqualTo(5);
         assertThat(count("carrier")).isEqualTo(5);
         assertThat(value("SELECT carrier_name FROM carrier WHERE carrier_code = 'local_courier'")).isEqualTo("Local courier");

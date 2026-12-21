@@ -45,7 +45,8 @@ class BaselineChangelogTest {
                         "2.13.0-payment-seller-amount", "2.14.0-catalog-item-type-identity",
                         "2.15.0-external-catalog-item-last-seen-at", "2.15.0-external-catalog-load",
                         "2.16.0-wooden-toy-bricklink-pairs", "2.17.0-item-inventory-box-index",
-                        "2.17.0-item-inventory-internal-notes", "2.18.0-item-inventory-legacy-reference");
+                        "2.17.0-item-inventory-internal-notes", "2.18.0-item-inventory-legacy-reference",
+                        "2.19.0-moc-decal-accessory-reference-data");
     }
 
     @Test
@@ -405,6 +406,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.17.0-item-inventory-internal-notes:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.18.0-item-inventory-legacy-reference:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.19.0-moc-decal-accessory-reference-data:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
