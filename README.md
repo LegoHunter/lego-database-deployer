@@ -94,6 +94,10 @@ schema follow it.
   sender paid a carrier for a label and for its insurance. `SHIPPING` and `INSURANCE` stay what an order
   charges (on a sale: what the buyer was charged), and their descriptions now say so. Two lookup rows and two
   descriptions; no cost row changes.
+- `2.26.0-ha-bricks-brickstickershop-reference-data` adds two shops of the owner's purchase history
+  (HOMELAB-227): the services `HA_BRICKS` and `BRICKSTICKERSHOP` of the type `THIRDPARTY` (ids 16 and 17), and
+  the transaction platforms `HA Bricks` and `BrickStickerShop` (ids 16 and 17). Every row carries its id. Four
+  lookup rows; existing rows are unchanged.
 
 ## The shared pricing changelog
 

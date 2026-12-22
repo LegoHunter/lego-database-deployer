@@ -29,8 +29,9 @@ class ReferenceDataChangelogTest {
 
     static {
         EXPECTED_ROWS.put("external_service_type", 5);
-        // 10 from 2.1.0-reference-data, plus five makers and shops from 2.19.0 (HOMELAB-213).
-        EXPECTED_ROWS.put("external_service", 15);
+        // 10 from 2.1.0-reference-data, plus five makers and shops from 2.19.0 (HOMELAB-213),
+        // plus HA Bricks and BrickStickerShop from 2.26.0 (HOMELAB-227).
+        EXPECTED_ROWS.put("external_service", 17);
         // 8 from 2.1.0-reference-data, plus (1, CATALOG) from 2.10.0-lego-catalog-capability (HOMELAB-161).
         EXPECTED_ROWS.put("external_service_capability", 9);
         EXPECTED_ROWS.put("condition", 11);
@@ -39,8 +40,9 @@ class ReferenceDataChangelogTest {
         EXPECTED_ROWS.put("cost_type", 13);
         EXPECTED_ROWS.put("transaction_type", 10);
         // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184),
-        // plus Unknown, Retail Store, LEGO and six shops from 2.19.0 (HOMELAB-213).
-        EXPECTED_ROWS.put("transaction_platform", 15);
+        // plus Unknown, Retail Store, LEGO and six shops from 2.19.0 (HOMELAB-213),
+        // plus HA Bricks and BrickStickerShop from 2.26.0 (HOMELAB-227).
+        EXPECTED_ROWS.put("transaction_platform", 17);
         // 2 from 2.1.0-reference-data, plus eBay from 2.24.0 (HOMELAB-219).
         EXPECTED_ROWS.put("payment_platform", 3);
         EXPECTED_ROWS.put("carrier", 4);
@@ -116,15 +118,30 @@ class ReferenceDataChangelogTest {
         assertThat(value("SELECT GROUP_CONCAT(inventory_state_code ORDER BY sort_order SEPARATOR ',') FROM item_inventory_state WHERE sort_order > 50"))
                 .isEqualTo("UNCONFIRMED,NOT_BUILT,NOT_RECEIVED,APPLIED");
         assertThat(value("SELECT COUNT(*) FROM item_inventory_state WHERE active = TRUE")).isEqualTo("9");
-        assertThat(value("SELECT GROUP_CONCAT(service_code ORDER BY external_service_id SEPARATOR ',') FROM external_service WHERE external_service_id > 10"))
+        assertThat(value("SELECT GROUP_CONCAT(service_code ORDER BY external_service_id SEPARATOR ',') FROM external_service WHERE external_service_id BETWEEN 11 AND 15"))
                 .isEqualTo("OKBRICKWORKS,FX_BRICKS,BRICK_TRAIN_DEPOT,BULLETBRICKS_TRAINS,COMMISSIONED_DESIGN");
-        assertThat(value("SELECT COUNT(*) FROM external_service WHERE external_service_id > 10 AND external_service_type_id = 4"))
+        assertThat(value("SELECT COUNT(*) FROM external_service WHERE external_service_id BETWEEN 11 AND 15 AND external_service_type_id = 4"))
                 .as("all five are third-party producers").isEqualTo("5");
         assertThat(value("SELECT service_url FROM external_service WHERE service_code = 'COMMISSIONED_DESIGN'"))
                 .as("not a shop, so no web address").isNull();
-        assertThat(value("SELECT GROUP_CONCAT(transaction_platform_name ORDER BY transaction_platform_id SEPARATOR ',') FROM transaction_platform WHERE transaction_platform_id > 6"))
+        assertThat(value("SELECT GROUP_CONCAT(transaction_platform_name ORDER BY transaction_platform_id SEPARATOR ',') FROM transaction_platform WHERE transaction_platform_id BETWEEN 7 AND 15"))
                 .isEqualTo("Unknown,Retail Store,LEGO,Brick Model Railroader,Brick Train Depot,Fx Bricks,OKBrickWorks,Rebrickable,Etsy");
-        assertThat(value("SELECT MAX(transaction_platform_id) FROM transaction_platform")).isEqualTo("15");
+    }
+
+    @Test
+    void theTwoLaterShopsHaveAServiceAndAPlatformWithTheSameId() throws Exception {
+        // HOMELAB-227: HA Bricks and BrickStickerShop follow the rows of 2.19.0, each with its id.
+        update();
+
+        assertThat(value("SELECT GROUP_CONCAT(CONCAT(external_service_id, ':', service_code, ':', display_name) ORDER BY external_service_id SEPARATOR ',') FROM external_service WHERE external_service_id > 15"))
+                .isEqualTo("16:HA_BRICKS:HA Bricks,17:BRICKSTICKERSHOP:BrickStickerShop");
+        assertThat(value("SELECT COUNT(*) FROM external_service WHERE external_service_id > 15 AND external_service_type_id = 4 AND service_url LIKE 'https://%'"))
+                .as("both are third-party producers with a web address").isEqualTo("2");
+        assertThat(value("SELECT GROUP_CONCAT(CONCAT(transaction_platform_id, ':', transaction_platform_name) ORDER BY transaction_platform_id SEPARATOR ',') FROM transaction_platform WHERE transaction_platform_id > 15"))
+                .isEqualTo("16:HA Bricks,17:BrickStickerShop");
+        assertThat(value("SELECT MAX(transaction_platform_id) FROM transaction_platform")).isEqualTo("17");
+        assertThat(value("SELECT COUNT(*) FROM external_service s JOIN transaction_platform p ON p.transaction_platform_id = s.external_service_id AND p.transaction_platform_name = s.display_name WHERE s.external_service_id > 15"))
+                .as("the platform of a shop has the name of its service").isEqualTo("2");
     }
 
     @Test
@@ -166,7 +183,7 @@ class ReferenceDataChangelogTest {
 
         update();
 
-        assertThat(count("external_service")).isEqualTo(15);
+        assertThat(count("external_service")).isEqualTo(17);
         assertThat(count("external_service_type")).isEqualTo(5);
         assertThat(count("carrier")).isEqualTo(5);
         assertThat(value("SELECT carrier_name FROM carrier WHERE carrier_code = 'local_courier'")).isEqualTo("Local courier");

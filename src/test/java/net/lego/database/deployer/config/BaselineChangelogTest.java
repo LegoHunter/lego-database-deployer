@@ -53,7 +53,7 @@ class BaselineChangelogTest {
                         "2.22.0-price-status", "2.22.0-price-status-rows", "2.22.0-transaction-item-price-status",
                         "2.22.0-item-inventory-price-status", "2.22.0-item-inventory-price-status-backfill",
                         "2.23.0-migration-loaded-row", "2.24.0-ebay-payment-platform",
-                        "2.25.0-postage-cost-types");
+                        "2.25.0-postage-cost-types", "2.26.0-ha-bricks-brickstickershop-reference-data");
     }
 
     @Test
@@ -543,6 +543,8 @@ class BaselineChangelogTest {
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.24.0-ebay-payment-platform:EXECUTED");
             assertThat(resultSet.next()).isTrue();
             assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.25.0-postage-cost-types:EXECUTED");
+            assertThat(resultSet.next()).isTrue();
+            assertThat(resultSet.getString(1) + ":" + resultSet.getString(2)).isEqualTo("2.26.0-ha-bricks-brickstickershop-reference-data:EXECUTED");
             assertThat(resultSet.next()).isFalse();
         }
     }
