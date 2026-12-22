@@ -1,0 +1,49 @@
+# Two cost types for what a label costs: POSTAGE and POSTAGE_INSURANCE (HOMELAB-225).
+#
+# A sale has two shipping amounts. What the buyer was charged for shipping is money that comes in; what the
+# sender paid a carrier for the label is money that goes out. A cost row is a type and an amount, so the type
+# must say which of the two it is.
+#
+# - SHIPPING and INSURANCE are what the order charges. The order poll writes them from the order of the
+#   marketplace. Their descriptions now say so.
+# - POSTAGE and POSTAGE_INSURANCE are what the label and its insurance cost. The migration of the legacy
+#   collection writes them from the saved shipments.
+#
+# The CSV holds four rows: the two new ones, and SHIPPING and INSURANCE with their new descriptions.
+# loadUpdateData upserts by primary key, so the two new rows are added and the two old ones get their text.
+# No cost row changes.
+#
+# It has its own CSV: the CSVs of 2.1.0 and 2.20.0 are never edited once they have run.
+#
+# Additive only for the services: two new lookup rows, and two descriptions that nothing reads in code.
+databaseChangeLog:
+  - changeSet:
+      id: 2.25.0-postage-cost-types
+      author: tvattima
+      comment: Cost types POSTAGE and POSTAGE_INSURANCE, and what SHIPPING and INSURANCE mean (HOMELAB-225).
+      changes:
+        - loadUpdateData:
+            tableName: cost_type
+            primaryKey: cost_type_code
+            file: ../data/2.25.0-reference-data/cost_type.csv
+            relativeToChangelogFile: true
+            separator: ','
+            encoding: UTF-8
+      rollback:
+        - delete:
+            tableName: cost_type
+            where: cost_type_code IN ('POSTAGE', 'POSTAGE_INSURANCE')
+        - update:
+            tableName: cost_type
+            columns:
+              - column:
+                  name: cost_type_description
+                  value: The cost of shipping an item or an entire order
+            where: cost_type_code = 'SHIPPING'
+        - update:
+            tableName: cost_type
+            columns:
+              - column:
+                  name: cost_type_description
+                  value: The cost for insurance to ship an item or an entire order
+            where: cost_type_code = 'INSURANCE'

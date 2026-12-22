@@ -90,6 +90,10 @@ schema follow it.
   foreign key; only the migration tool reads or writes it. Additive only.
 - `2.24.0-ebay-payment-platform` adds payment platform 3, `eBay` (HOMELAB-219), for the payouts of sales on
   eBay. One lookup row; existing rows are unchanged.
+- `2.25.0-postage-cost-types` adds the cost types `POSTAGE` and `POSTAGE_INSURANCE` (HOMELAB-225): what the
+  sender paid a carrier for a label and for its insurance. `SHIPPING` and `INSURANCE` stay what an order
+  charges (on a sale: what the buyer was charged), and their descriptions now say so. Two lookup rows and two
+  descriptions; no cost row changes.
 
 ## The shared pricing changelog
 

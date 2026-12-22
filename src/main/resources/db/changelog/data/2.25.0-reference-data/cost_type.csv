@@ -1,0 +1,5 @@
+cost_type_code,cost_type_name,cost_type_description
+POSTAGE,Postage,What the sender paid a carrier for the label of a shipment. What the buyer was charged for shipping is SHIPPING
+POSTAGE_INSURANCE,Postage Insurance,What the sender paid to insure a shipment when buying its label. What the buyer was charged for insurance is INSURANCE
+SHIPPING,Shipping,The shipping charge of an order. On a sale it is what the buyer was charged. The postage paid to a carrier is POSTAGE
+INSURANCE,Insurance,The insurance charge of an order. On a sale it is what the buyer was charged. The insurance paid with a label is POSTAGE_INSURANCE

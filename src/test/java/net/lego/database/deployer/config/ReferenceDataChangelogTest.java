@@ -34,8 +34,9 @@ class ReferenceDataChangelogTest {
         // 8 from 2.1.0-reference-data, plus (1, CATALOG) from 2.10.0-lego-catalog-capability (HOMELAB-161).
         EXPECTED_ROWS.put("external_service_capability", 9);
         EXPECTED_ROWS.put("condition", 11);
-        // 6 from 2.1.0-reference-data, plus two fees, the tax refund, materials and other from 2.20.0 (HOMELAB-209).
-        EXPECTED_ROWS.put("cost_type", 11);
+        // 6 from 2.1.0-reference-data, plus two fees, the tax refund, materials and other from 2.20.0 (HOMELAB-209),
+        // plus postage and postage insurance from 2.25.0 (HOMELAB-225).
+        EXPECTED_ROWS.put("cost_type", 13);
         EXPECTED_ROWS.put("transaction_type", 10);
         // 5 from 2.1.0-reference-data, plus Svendborg Auktionerne ApS from 2.12.0 (HOMELAB-184),
         // plus Unknown, Retail Store, LEGO and six shops from 2.19.0 (HOMELAB-213).
@@ -132,7 +133,16 @@ class ReferenceDataChangelogTest {
 
         // HOMELAB-209: the two fee codes are the ones that did not fit in ten characters.
         assertThat(value("SELECT GROUP_CONCAT(cost_type_code ORDER BY cost_type_code SEPARATOR ',') FROM cost_type"))
-                .isEqualTo("DISCOUNT,FEE,INSURANCE,MARKETPLACE_FEE,MATERIALS,OTHER,PAYMENT_FEE,PRICE,SHIPPING,TAX,TAX_REFUND");
+                .isEqualTo("DISCOUNT,FEE,INSURANCE,MARKETPLACE_FEE,MATERIALS,OTHER,PAYMENT_FEE,POSTAGE,POSTAGE_INSURANCE,"
+                        + "PRICE,SHIPPING,TAX,TAX_REFUND");
+        // HOMELAB-225: what a label costs has its own types, and the two older types say what they are.
+        assertThat(value("SELECT cost_type_name FROM cost_type WHERE cost_type_code = 'POSTAGE_INSURANCE'"))
+                .isEqualTo("Postage Insurance");
+        assertThat(value("SELECT cost_type_description FROM cost_type WHERE cost_type_code = 'SHIPPING'"))
+                .as("2.25.0 gives the older row its new text, and leaves one row").startsWith("The shipping charge of an order.");
+        assertThat(value("SELECT cost_type_description FROM cost_type WHERE cost_type_code = 'INSURANCE'"))
+                .startsWith("The insurance charge of an order.");
+        assertThat(value("SELECT MAX(LENGTH(cost_type_description)) <= 255 FROM cost_type")).isEqualToIgnoringCase("true");
         assertThat(value("SELECT COUNT(*) FROM cost_type WHERE cost_type_name IS NULL OR cost_type_description IS NULL"))
                 .as("every cost type has a name and a description").isEqualTo("0");
         assertThat(value("SELECT cost_type_name FROM cost_type WHERE cost_type_code = 'MARKETPLACE_FEE'")).isEqualTo("Marketplace Fee");
