@@ -1,0 +1,54 @@
+# The Extended Description of a crawled competitor lot (HOMELAB-229).
+#
+# market_listing.description holds the seller's short lot description, which BrickLink limits to 255
+# characters. Sellers put the detail that separates comparables (box, instructions, missing parts) in the
+# separate Extended Description. The crawl's for-sale list only flags that a lot has one; the text is read
+# from the seller's store, one lot at a time.
+#
+# extended_description is that text, as the marketplace stores it (HTML on BrickLink). BrickLink allows it
+# far more than TEXT holds in utf8mb4 (20,000 characters were seen accepted, HOMELAB-82), hence MEDIUMTEXT.
+# NULL means it was not read: the lot has none, or the read failed. An empty text means it was read and
+# the marketplace gave none.
+#
+# extended_description_fetched_at is when the text was read from the marketplace, in UTC like the other
+# timestamps of this schema. A lot is crawled again every week and its text rarely changes, so the crawler
+# copies the text from the lot's previous listing row when the short description is unchanged and the text
+# is recent enough. A copied text keeps the time it was really read, so a reader can tell its age.
+#
+# The index on external_listing_id serves that lookup of a lot's previous rows. Nothing else found a lot
+# across snapshots before.
+#
+# Both columns are NULL on every existing row. No row is rewritten.
+#
+# Additive only: two new nullable columns and one index, nothing existing changes.
+databaseChangeLog:
+  - changeSet:
+      id: 1.2.0-market-listing-extended-description
+      author: tvattima
+      comment: market_listing.extended_description and when it was read, with an index to find a lot's earlier rows (HOMELAB-229).
+      preConditions:
+        - onFail: MARK_RAN
+        - onFailMessage: "market_listing.extended_description already exists, so there is nothing to add: marked as run."
+        - not:
+            - columnExists:
+                tableName: market_listing
+                columnName: extended_description
+      changes:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            stripComments: false
+            sql: |
+              ALTER TABLE `${marketplace-pricing-schema}`.`market_listing`
+                ADD COLUMN `extended_description` MEDIUMTEXT NULL DEFAULT NULL COMMENT 'Seller''s extended lot description, as the marketplace stores it (HTML on BrickLink). NULL when it was not read: the lot has none, or the read failed.' AFTER `description`,
+                ADD COLUMN `extended_description_fetched_at` DATETIME NULL DEFAULT NULL COMMENT 'When extended_description was read from the marketplace, in UTC. A text copied from the lot''s previous row keeps the time it was really read.' AFTER `extended_description`,
+                ADD INDEX `idx_market_listing_external_listing` (`external_listing_id` ASC);
+      rollback:
+        - sql:
+            dbms: mysql
+            splitStatements: true
+            sql: |
+              ALTER TABLE `${marketplace-pricing-schema}`.`market_listing`
+                DROP INDEX `idx_market_listing_external_listing`,
+                DROP COLUMN `extended_description_fetched_at`,
+                DROP COLUMN `extended_description`;
