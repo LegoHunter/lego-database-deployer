@@ -35,8 +35,24 @@ class MarketplacePricingChangelogTest {
     private static final String MASTER = "db/marketplace-pricing/db.changelog-master.yaml";
 
     @Test
-    void changelogHoldsTheBaselineThenTheReferenceData() throws Exception {
-        assertThat(changeSets()).extracting(ChangeSet::getId).containsExactly("1.0.0-baseline", "1.1.0-reference-data");
+    void changelogHoldsTheBaselineThenTheReferenceDataThenTheExtendedDescription() throws Exception {
+        assertThat(changeSets()).extracting(ChangeSet::getId).containsExactly("1.0.0-baseline", "1.1.0-reference-data",
+                "1.2.0-market-listing-extended-description");
+    }
+
+    @Test
+    void extendedDescriptionAddsTwoNullableColumnsAndTheLotIndexAndNothingElse() throws Exception {
+        ChangeSet changeSet = changeSets().get(2);
+        String sql = ((RawSQLChange) changeSet.getChanges().get(0)).getSql();
+
+        assertThat(sql).contains("ALTER TABLE `pricing_test`.`market_listing`");
+        assertThat(sql).contains("ADD COLUMN `extended_description` MEDIUMTEXT NULL DEFAULT NULL");
+        assertThat(sql).contains("ADD COLUMN `extended_description_fetched_at` DATETIME NULL DEFAULT NULL");
+        assertThat(sql).contains("ADD INDEX `idx_market_listing_external_listing` (`external_listing_id` ASC)");
+        assertThat(sql).doesNotContainPattern("(?i)\\b(DROP|MODIFY|CHANGE|UPDATE|DELETE)\\b");
+        assertThat(sql).doesNotContain("marketplace_pricing`");
+        // A schema that already has the column is marked as run, never altered twice.
+        assertThat(changeSet.getPreconditions().getOnFail().name()).isEqualTo("MARK_RAN");
     }
 
     @Test
@@ -91,7 +107,7 @@ class MarketplacePricingChangelogTest {
         assertThat(value(dataSource, "SELECT COUNT(*) FROM marketplace")).isEqualTo("2");
         assertThat(value(dataSource, "SELECT crawl_enabled FROM marketplace WHERE marketplace_code = 'BRICKLINK'")).isEqualTo("1");
         assertThat(value(dataSource, "SELECT crawl_enabled FROM marketplace WHERE marketplace_code = 'EBAY'")).isEqualTo("0");
-        assertThat(value(dataSource, "SELECT COUNT(*) FROM DATABASECHANGELOG")).isEqualTo("2");
+        assertThat(value(dataSource, "SELECT COUNT(*) FROM DATABASECHANGELOG")).isEqualTo("3");
     }
 
     @Test

@@ -111,6 +111,10 @@ an item, crawled once for all environments.
   `want_list_item`, `crawl_target`, `crawl_attempt`, `market_snapshot` and `market_listing`. It halts on a
   schema that already has `market_snapshot`.
 - `1.1.0-reference-data` loads the `marketplace` rows (BrickLink crawled, eBay disabled).
+- `1.2.0-market-listing-extended-description` adds `market_listing.extended_description` (MEDIUMTEXT, the
+  seller's Extended Description of a lot) and `extended_description_fetched_at` (when it was read, UTC), and
+  the index `idx_market_listing_external_listing` on `external_listing_id`, which finds a lot's earlier rows
+  (HOMELAB-229). Additive: both columns are NULL on every existing row.
 - Environment schemas reference a snapshot by `market_snapshot_id` with no foreign key, because it is in
   another schema (`2.2.0-market-snapshot-reference`).
 
