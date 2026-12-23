@@ -30,8 +30,9 @@ class ReferenceDataChangelogTest {
     static {
         EXPECTED_ROWS.put("external_service_type", 5);
         // 10 from 2.1.0-reference-data, plus five makers and shops from 2.19.0 (HOMELAB-213),
-        // plus HA Bricks and BrickStickerShop from 2.26.0 (HOMELAB-227).
-        EXPECTED_ROWS.put("external_service", 17);
+        // plus HA Bricks and BrickStickerShop from 2.26.0 (HOMELAB-227),
+        // plus Private Designer from 2.27.0 (HOMELAB-230).
+        EXPECTED_ROWS.put("external_service", 18);
         // 8 from 2.1.0-reference-data, plus (1, CATALOG) from 2.10.0-lego-catalog-capability (HOMELAB-161).
         EXPECTED_ROWS.put("external_service_capability", 9);
         EXPECTED_ROWS.put("condition", 11);
@@ -129,13 +130,23 @@ class ReferenceDataChangelogTest {
     }
 
     @Test
+    void modelsOfPrivateDesignersHaveOneServiceWithoutAWebAddressAndNoPlatform() throws Exception {
+        // HOMELAB-230: one general row, so that no person is named in reference data.
+        update();
+
+        assertThat(value("SELECT CONCAT(external_service_id, ':', service_code, ':', display_name, ':', external_service_type_id, ':', COALESCE(service_url, 'none')) FROM external_service WHERE external_service_id > 17"))
+                .isEqualTo("18:PRIVATE_DESIGNER:Private Designer:4:none");
+        assertThat(value("SELECT MAX(transaction_platform_id) FROM transaction_platform")).isEqualTo("17");
+    }
+
+    @Test
     void theTwoLaterShopsHaveAServiceAndAPlatformWithTheSameId() throws Exception {
         // HOMELAB-227: HA Bricks and BrickStickerShop follow the rows of 2.19.0, each with its id.
         update();
 
-        assertThat(value("SELECT GROUP_CONCAT(CONCAT(external_service_id, ':', service_code, ':', display_name) ORDER BY external_service_id SEPARATOR ',') FROM external_service WHERE external_service_id > 15"))
+        assertThat(value("SELECT GROUP_CONCAT(CONCAT(external_service_id, ':', service_code, ':', display_name) ORDER BY external_service_id SEPARATOR ',') FROM external_service WHERE external_service_id IN (16, 17)"))
                 .isEqualTo("16:HA_BRICKS:HA Bricks,17:BRICKSTICKERSHOP:BrickStickerShop");
-        assertThat(value("SELECT COUNT(*) FROM external_service WHERE external_service_id > 15 AND external_service_type_id = 4 AND service_url LIKE 'https://%'"))
+        assertThat(value("SELECT COUNT(*) FROM external_service WHERE external_service_id IN (16, 17) AND external_service_type_id = 4 AND service_url LIKE 'https://%'"))
                 .as("both are third-party producers with a web address").isEqualTo("2");
         assertThat(value("SELECT GROUP_CONCAT(CONCAT(transaction_platform_id, ':', transaction_platform_name) ORDER BY transaction_platform_id SEPARATOR ',') FROM transaction_platform WHERE transaction_platform_id > 15"))
                 .isEqualTo("16:HA Bricks,17:BrickStickerShop");
@@ -183,7 +194,7 @@ class ReferenceDataChangelogTest {
 
         update();
 
-        assertThat(count("external_service")).isEqualTo(17);
+        assertThat(count("external_service")).isEqualTo(18);
         assertThat(count("external_service_type")).isEqualTo(5);
         assertThat(count("carrier")).isEqualTo(5);
         assertThat(value("SELECT carrier_name FROM carrier WHERE carrier_code = 'local_courier'")).isEqualTo("Local courier");

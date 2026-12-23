@@ -98,6 +98,10 @@ schema follow it.
   (HOMELAB-227): the services `HA_BRICKS` and `BRICKSTICKERSHOP` of the type `THIRDPARTY` (ids 16 and 17), and
   the transaction platforms `HA Bricks` and `BrickStickerShop` (ids 16 and 17). Every row carries its id. Four
   lookup rows; existing rows are unchanged.
+- `2.27.0-private-designer-reference-data` adds the service `PRIVATE_DESIGNER`, "Private Designer" (id 18,
+  type `THIRDPARTY`, no web address; HOMELAB-230). It holds the catalog entries of models bought from private
+  designers and builders, so that no person is named in reference data: who built a model is the seller of its
+  purchase. One lookup row; existing rows are unchanged.
 
 ## The shared pricing changelog
 
